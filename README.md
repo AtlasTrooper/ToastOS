@@ -111,6 +111,7 @@ create user tasks. To run them we added a simple stub to gaslight the system int
 | OSDev Tutorial Archive | http://www.osdever.net/tutorials/ |
 | Bran's Kernel Development Tutorial | http://www.osdever.net/bkerndev/Docs/intro.htm |
 | The Little OS Book | https://littleosbook.github.io |
+| Linux system-calls | https://filippo.io/linux-syscall-table/ |
 
 ### Code & Implementations
 
