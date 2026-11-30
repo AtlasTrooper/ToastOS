@@ -300,6 +300,24 @@ void init_AHCI() {
 	volatile HBA_MEM *abar_mem = (HBA_MEM*)(AHCI_MMIO_VIRT_BASE + abar_page_off);
 	
 	abar_mem->ghc |= (1<<31);
+
+	if(abar_mem->cap2 & 0x1 != 0){
+		/*
+		BIOS handoff sequence.
+
+		key bits and whatnot:
+		Bit 0 (0x00000001 — BOS): BIOS Owned Semaphore. Set by firmware when BIOS owns the HBA.
+		Bit 1 (0x00000002 — OOS): OS Owned Semaphore. Set by the OS driver to request ownership.
+		Bit 3 (0x00000008 — BB): BIOS Busy. Firmware sets this while completing a handoff transition.
+		Bit 4 (0x00000010 — OOC): OS Ownership Change status bit (write-1-to-clear if used).
+		*/
+
+		abar_mem->bohc |= 0x2;
+		if(abar_mem->bohc & 0x1 == 0x1) {
+			
+		}
+
+	}
 	
 	//calc cap and pi
 	uint32_t max_ports = (abar_mem->cap & 0x1F)+1;
