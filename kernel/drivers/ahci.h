@@ -1,4 +1,6 @@
 #pragma once
+#include <stdbool.h>
+#include <stdint.h>
 #include "../stdlib/stdio.h"
 #include "../io.h"
 #include "../util.h"
@@ -19,6 +21,19 @@
 
 #define ATA_DEV_BUSY 0x80
 #define ATA_DEV_DRQ 0x08
+
+// PxCMD bits
+#define HBA_PxCMD_ST    (1u << 0)
+#define HBA_PxCMD_FRE   (1u << 4)
+#define HBA_PxCMD_FR    (1u << 14)
+#define HBA_PxCMD_CR    (1u << 15)
+
+// PxIS bits
+#define HBA_PxIS_DPS    (1u << 5)
+#define HBA_PxIS_TFES   (1u << 30)
+
+// ATA commands
+#define ATA_CMD_READ_DMA_EX 0x25
 
 typedef enum{
 	FIS_TYPE_REG_H2D	= 0x27,	// Register FIS - host to device
@@ -158,30 +173,70 @@ typedef struct tagFIS_DMA_SETUP{
 	uint8_t  i:1;		// Interrupt bit
 	uint8_t  a:1;            // Auto-activate. Specifies if DMA Activate FIS is needed
 
-        uint8_t  rsved[2];       // Reserved
+	uint8_t  rsved[2];       // Reserved
 
-	//DWORD 1&2
+	// DWORD 1&2
+	uint64_t DMAbufferID;    // DMA Buffer Identifier. Used to Identify DMA buffer in host memory.
+	                         // SATA Spec says host specific and not in Spec. Trying AHCI spec might work.
 
-        uint64_t DMAbufferID;    // DMA Buffer Identifier. Used to Identify DMA buffer in host memory.
-                                 // SATA Spec says host specific and not in Spec. Trying AHCI spec might work.
+	// DWORD 3
+	uint32_t rsvd;           // More reserved
 
-        //DWORD 3
-        uint32_t rsvd;           //More reserved
+	// DWORD 4
+	uint32_t DMAbufOffset;   // Byte offset into buffer. First 2 bits must be 0
 
-        //DWORD 4
-        uint32_t DMAbufOffset;   //Byte offset into buffer. First 2 bits must be 0
+	// DWORD 5
+	uint32_t TransferCount;  // Number of bytes to transfer. Bit 0 must be 0
 
-        //DWORD 5
-        uint32_t TransferCount;  //Number of bytes to transfer. Bit 0 must be 0
-
-        //DWORD 6
-        uint32_t resvd;          //Reserved
-        
+	// DWORD 6
+	uint32_t resvd;          // Reserved
 } FIS_DMA_SETUP;
+
+typedef struct tagFIS_DEV_BITS{
+	// DWORD 0
+	uint8_t  fis_type;	// FIS_TYPE_DEV_BITS
+
+	uint8_t  pmport:4;	// Port multiplier
+	uint8_t  rsv0:2;		// Reserved
+	uint8_t  i:1;		// Interrupt bit
+	uint8_t  n:1;		// Notification bit
+
+	uint8_t  status_lo:3;	// Status bits 2:0
+	uint8_t  rsv1:1;		// Reserved
+	uint8_t  status_hi:3;	// Status bits 6:4
+	uint8_t  rsv2:1;		// Reserved
+
+	uint8_t  error;		// Error register
+
+	// DWORD 1
+	uint32_t rsv3;		// Reserved
+} FIS_DEV_BITS;
 
 #pragma endregion
 
 #pragma region AHCI_CtrlRegs
+typedef volatile struct PACKED tagHBA_PORT{
+	uint32_t clb;		// 0x00, command list base address, 1K-byte aligned
+	uint32_t clbu;		// 0x04, command list base address upper 32 bits
+	uint32_t fb;		// 0x08, FIS base address, 256-byte aligned
+	uint32_t fbu;		// 0x0C, FIS base address upper 32 bits
+	uint32_t is;		// 0x10, interrupt status
+	uint32_t ie;		// 0x14, interrupt enable
+	uint32_t cmd;		// 0x18, command and status
+	uint32_t rsv0;		// 0x1C, Reserved
+	uint32_t tfd;		// 0x20, task file data
+	uint32_t sig;		// 0x24, signature
+	uint32_t ssts;		// 0x28, SATA status (SCR0:SStatus)
+	uint32_t sctl;		// 0x2C, SATA control (SCR2:SControl)
+	uint32_t serr;		// 0x30, SATA error (SCR1:SError)
+	uint32_t sact;		// 0x34, SATA active (SCR3:SActive)
+	uint32_t ci;		// 0x38, command issue
+	uint32_t sntf;		// 0x3C, SATA notification (SCR4:SNotification)
+	uint32_t fbs;		// 0x40, FIS-based switch control
+	uint32_t rsv1[11];	// 0x44 ~ 0x6F, Reserved
+	uint32_t vendor[4];	// 0x70 ~ 0x7F, vendor specific
+} HBA_PORT;
+
 typedef volatile struct PACKED tagHBA_MEM{
 	// 0x00 - 0x2B, Generic Host Control
 	uint32_t cap;		// 0x00, Host capability
@@ -205,30 +260,6 @@ typedef volatile struct PACKED tagHBA_MEM{
 	// 0x100 - 0x10FF, Port control registers
 	HBA_PORT	ports[1];	// 1 ~ 32
 } HBA_MEM;
-
-
-typedef volatile struct PACKED tagHBA_PORT{
-	uint32_t clb;		// 0x00, command list base address, 1K-byte aligned
-	uint32_t clbu;		// 0x04, command list base address upper 32 bits
-	uint32_t fb;		// 0x08, FIS base address, 256-byte aligned
-	uint32_t fbu;		// 0x0C, FIS base address upper 32 bits
-	uint32_t is;		// 0x10, interrupt status
-	uint32_t ie;		// 0x14, interrupt enable
-	uint32_t cmd;		// 0x18, command and status
-	uint32_t rsv0;		// 0x1C, Reserved
-	uint32_t tfd;		// 0x20, task file data
-	uint32_t sig;		// 0x24, signature
-	uint32_t ssts;		// 0x28, SATA status (SCR0:SStatus)
-	uint32_t sctl;		// 0x2C, SATA control (SCR2:SControl)
-	uint32_t serr;		// 0x30, SATA error (SCR1:SError)
-	uint32_t sact;		// 0x34, SATA active (SCR3:SActive)
-	uint32_t ci;		// 0x38, command issue
-	uint32_t sntf;		// 0x3C, SATA notification (SCR4:SNotification)
-	uint32_t fbs;		// 0x40, FIS-based switch control
-	uint32_t rsv1[11];	// 0x44 ~ 0x6F, Reserved
-	uint32_t vendor[4];	// 0x70 ~ 0x7F, vendor specific
-} HBA_PORT;
-
 #pragma endregion
 
 #pragma region RECV_FIS
@@ -286,6 +317,17 @@ typedef struct PACKED tagHBA_CMD_HEADER{
 #pragma endregion
 
 #pragma region CMD_TBL_AND_PRDT
+typedef struct PACKED tagHBA_PRDT_ENTRY{
+	uint32_t dba;		// Data base address
+	uint32_t dbau;		// Data base address upper 32 bits
+	uint32_t rsv0;		// Reserved
+
+	// DW3
+	uint32_t dbc:22;		// Byte count, 4M max
+	uint32_t rsv1:9;		// Reserved
+	uint32_t i:1;		// Interrupt on completion
+} HBA_PRDT_ENTRY;
+
 typedef struct PACKED tagHBA_CMD_TBL{
 	// 0x00
 	uint8_t  cfis[64];	// Command FIS
@@ -299,17 +341,6 @@ typedef struct PACKED tagHBA_CMD_TBL{
 	// 0x80
 	HBA_PRDT_ENTRY	prdt_entry[1];	// Physical region descriptor table entries, 0 ~ 65535
 } HBA_CMD_TBL;
-
-typedef struct PACKED tagHBA_PRDT_ENTRY{
-	uint32_t dba;		// Data base address
-	uint32_t dbau;		// Data base address upper 32 bits
-	uint32_t rsv0;		// Reserved
-
-	// DW3
-	uint32_t dbc:22;		// Byte count, 4M max
-	uint32_t rsv1:9;		// Reserved
-	uint32_t i:1;		// Interrupt on completion
-} HBA_PRDT_ENTRY;
 #pragma endregion
 
 void init_AHCI();

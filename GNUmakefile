@@ -26,7 +26,7 @@ LDFLAGS = -m elf_x86_64 -nostdlib -static \
 	-z max-page-size=0x1000 --gc-sections \
 	-T linker.ld
 
-QEMU_FLAGS = -serial stdio -m 1G
+QEMU_FLAGS = -serial stdio -m 1G -device ahci,id=ahci
 OVMF       = /usr/share/edk2/x64/OVMF.4m.fd
 
 BOCHS      = bochs

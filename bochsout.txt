@@ -24,7 +24,7 @@
 00000000000i[USBCTL] Pluggable USB devices
 00000000000i[USBCTL]   floppy mouse tablet keypad keyboard hub disk cdrom
 00000000000i[USBCTL]   printer
-00000000000i[MEM0  ] allocated memory at 0x7fb1bd5dd010. after alignment, vector=0x7fb1bd5de000, block_size = 128K
+00000000000i[MEM0  ] allocated memory at 0x7f719fddd010. after alignment, vector=0x7f719fdde000, block_size = 128K
 00000000000i[MEM0  ] 256.00MB
 00000000000i[MEM0  ] mem block size = 0x00020000, blocks=2048
 00000000000i[MEM0  ] rom at 0xfffe0000/131072 ('/usr/share/bochs/BIOS-bochs-latest')
@@ -36,7 +36,7 @@
 00000000000i[DEV   ] PIIX3 PCI-to-ISA bridge present at device 1, function 0
 00000000000i[PLUGIN] init_dev of 'cmos' plugin device by virtual method
 00000000000i[CMOS  ] Using local time for initial clock
-00000000000i[CMOS  ] Setting initial clock to: Mon Oct 26 11:43:17   2026 tz=utc (time0=1793014997)
+00000000000i[CMOS  ] Setting initial clock to: Mon Nov 30 12:54:58   2026 tz=utc (time0=1796043298)
 00000000000i[PLUGIN] init_dev of 'dma' plugin device by virtual method
 00000000000i[DMA   ] channel 4 used by cascade
 00000000000i[PLUGIN] init_dev of 'pic' plugin device by virtual method
@@ -71,7 +71,7 @@
 00000000000i[CD1   ] load cdrom with path='build/toast.iso'
 00000000000i[CD1   ] Opening image file as a cd.
 00000000000i[HD    ] Media present in CD-ROM drive
-00000000000i[HD    ] Capacity is 1431 sectors (2.79 MB)
+00000000000i[HD    ] Capacity is 1433 sectors (2.80 MB)
 00000000000i[PLUGIN] init_dev of 'pci_ide' plugin device by virtual method
 00000000000i[DEV   ] PIIX3 PCI IDE controller present at device 1, function 1
 00000000000i[PLUGIN] init_dev of 'unmapped' plugin device by virtual method
@@ -188,197 +188,194 @@
 00000000000i[PLUGIN] reset of 'iodebug' plugin device by virtual method
 00000000000i[PLUGIN] reset of 'usb_uhci' plugin device by virtual method
 00000001740i[BIOS  ] BIOS BUILD DATE: 02/16/25
-00000317300i[KBD   ] reset-disable command received
-00000322590i[BIOS  ] Starting rombios32
-00000323028i[BIOS  ] Shutdown flag 0
-00000323636i[BIOS  ] ram_size=0x10000000
-00000324091i[BIOS  ] ram_end=256MB
-00000473619i[BIOS  ] Found 1 cpu(s)
-00000487577i[BIOS  ] bios_table_addr: 0x000fa168 end=0x000fcc00
-00000815393i[PCI   ] i440FX PMC write to PAM register 59 (TLB Flush)
-00001143328i[P2ISA ] PCI IRQ routing: PIRQA# set to 0x0b
-00001143352i[P2ISA ] PCI IRQ routing: PIRQB# set to 0x09
-00001143376i[P2ISA ] PCI IRQ routing: PIRQC# set to 0x0b
-00001143400i[P2ISA ] PCI IRQ routing: PIRQD# set to 0x09
-00001143410i[P2ISA ] write: ELCR2 = 0x0a
-00001144179i[BIOS  ] PIIX3/PIIX4 init: elcr=00 0a
-00001157855i[BIOS  ] PCI: bus=0 devfn=0x00: vendor_id=0x8086 device_id=0x1237 class=0x0600
-00001160199i[BIOS  ] PCI: bus=0 devfn=0x08: vendor_id=0x8086 device_id=0x7000 class=0x0601
-00001162382i[BIOS  ] PCI: bus=0 devfn=0x09: vendor_id=0x8086 device_id=0x7010 class=0x0101
-00001162617i[PIDE  ] BAR #4: i/o base address = 0xc000
-00001163233i[BIOS  ] region 4: 0x0000c000
-00001165268i[BIOS  ] PCI: bus=0 devfn=0x0a: vendor_id=0x8086 device_id=0x7020 class=0x0c03
-00001165481i[UHCI  ] BAR #4: i/o base address = 0xc020
-00001166097i[BIOS  ] region 4: 0x0000c020
-00001166225i[UHCI  ] new IRQ line = 9
-00001168147i[BIOS  ] PCI: bus=0 devfn=0x0b: vendor_id=0x8086 device_id=0x7113 class=0x0680
-00001168423i[ACPI  ] new IRQ line = 11
-00001168437i[ACPI  ] new IRQ line = 9
-00001168465i[ACPI  ] new PM base address: 0xb000
-00001168479i[ACPI  ] new SM base address: 0xb100
-00001168507i[PCI   ] setting SMRAM control register to 0x4a
-00001332642i[CPU0  ] Enter to System Management Mode
-00001332652i[CPU0  ] RSM: Resuming from System Management Mode
-00001496708i[PCI   ] setting SMRAM control register to 0x0a
-00001523371i[BIOS  ] MP table addr=0x000fa240 MPC table addr=0x000fa170 size=0xc8
-00001525078i[BIOS  ] SMBIOS table addr=0x000fa250
-00001527167i[BIOS  ] ACPI tables: RSDP addr=0x000fa370 ACPI DATA addr=0x0fff0000 size=0xff8
-00001530152i[BIOS  ] Firmware waking vector 0xfff00cc
-00001532406i[PCI   ] i440FX PMC write to PAM register 59 (TLB Flush)
-00001533136i[BIOS  ] bios_table_cur_addr: 0x000fa394
-00001633089i[VBIOS ] VGABios ID: vgabios.c 2025-01-08
-00001633168i[BXVGA ] VBE known Display Interface b0c0
-00001633208i[BXVGA ] VBE known Display Interface b0c5
-00001634629i[VBIOS ] VBE Bios ID: vbe.c 2025-01-08
-00005322394i[BIOS  ] IDE time out
-00052090678i[BIOS  ] Booting from 07c0:0000
-00057510742i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=80
-00057514481i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=81
-00057518220i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=82
-00057521959i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=83
-00057525698i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=84
-00057529437i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=85
-00057533176i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=86
-00057536915i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=87
-00057540267i[BIOS  ] int13_harddisk: function 48, ELDL out of range 88
-00057543619i[BIOS  ] int13_harddisk: function 48, ELDL out of range 89
-00057546972i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8a
-00057550325i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8b
-00057553678i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8c
-00057557031i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8d
-00057560384i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8e
-00057563737i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8f
-00057567089i[BIOS  ] int13_harddisk: function 48, ELDL out of range 90
-00057570441i[BIOS  ] int13_harddisk: function 48, ELDL out of range 91
-00057573793i[BIOS  ] int13_harddisk: function 48, ELDL out of range 92
-00057577145i[BIOS  ] int13_harddisk: function 48, ELDL out of range 93
-00057580497i[BIOS  ] int13_harddisk: function 48, ELDL out of range 94
-00057583849i[BIOS  ] int13_harddisk: function 48, ELDL out of range 95
-00057587201i[BIOS  ] int13_harddisk: function 48, ELDL out of range 96
-00057590553i[BIOS  ] int13_harddisk: function 48, ELDL out of range 97
-00057593905i[BIOS  ] int13_harddisk: function 48, ELDL out of range 98
-00057597257i[BIOS  ] int13_harddisk: function 48, ELDL out of range 99
-00057600610i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9a
-00057603963i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9b
-00057607316i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9c
-00057610669i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9d
-00057614022i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9e
-00057617375i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9f
-00057620728i[BIOS  ] int13_harddisk: function 48, ELDL out of range a0
-00057624081i[BIOS  ] int13_harddisk: function 48, ELDL out of range a1
-00057627434i[BIOS  ] int13_harddisk: function 48, ELDL out of range a2
-00057630787i[BIOS  ] int13_harddisk: function 48, ELDL out of range a3
-00057634140i[BIOS  ] int13_harddisk: function 48, ELDL out of range a4
-00057637493i[BIOS  ] int13_harddisk: function 48, ELDL out of range a5
-00057640846i[BIOS  ] int13_harddisk: function 48, ELDL out of range a6
-00057644199i[BIOS  ] int13_harddisk: function 48, ELDL out of range a7
-00057647552i[BIOS  ] int13_harddisk: function 48, ELDL out of range a8
-00057650905i[BIOS  ] int13_harddisk: function 48, ELDL out of range a9
-00057654259i[BIOS  ] int13_harddisk: function 48, ELDL out of range aa
-00057657613i[BIOS  ] int13_harddisk: function 48, ELDL out of range ab
-00057660967i[BIOS  ] int13_harddisk: function 48, ELDL out of range ac
-00057664321i[BIOS  ] int13_harddisk: function 48, ELDL out of range ad
-00057667675i[BIOS  ] int13_harddisk: function 48, ELDL out of range ae
-00057671029i[BIOS  ] int13_harddisk: function 48, ELDL out of range af
-00057674405i[BIOS  ] int13_harddisk: function 48, ELDL out of range b0
-00057677758i[BIOS  ] int13_harddisk: function 48, ELDL out of range b1
-00057681111i[BIOS  ] int13_harddisk: function 48, ELDL out of range b2
-00057684464i[BIOS  ] int13_harddisk: function 48, ELDL out of range b3
-00057687817i[BIOS  ] int13_harddisk: function 48, ELDL out of range b4
-00057691170i[BIOS  ] int13_harddisk: function 48, ELDL out of range b5
-00057694523i[BIOS  ] int13_harddisk: function 48, ELDL out of range b6
-00057697876i[BIOS  ] int13_harddisk: function 48, ELDL out of range b7
-00057701229i[BIOS  ] int13_harddisk: function 48, ELDL out of range b8
-00057704582i[BIOS  ] int13_harddisk: function 48, ELDL out of range b9
-00057707936i[BIOS  ] int13_harddisk: function 48, ELDL out of range ba
-00057711290i[BIOS  ] int13_harddisk: function 48, ELDL out of range bb
-00057714644i[BIOS  ] int13_harddisk: function 48, ELDL out of range bc
-00057717998i[BIOS  ] int13_harddisk: function 48, ELDL out of range bd
-00057721352i[BIOS  ] int13_harddisk: function 48, ELDL out of range be
-00057724706i[BIOS  ] int13_harddisk: function 48, ELDL out of range bf
-00057728059i[BIOS  ] int13_harddisk: function 48, ELDL out of range c0
-00057731412i[BIOS  ] int13_harddisk: function 48, ELDL out of range c1
-00057734765i[BIOS  ] int13_harddisk: function 48, ELDL out of range c2
-00057738118i[BIOS  ] int13_harddisk: function 48, ELDL out of range c3
-00057741471i[BIOS  ] int13_harddisk: function 48, ELDL out of range c4
-00057744824i[BIOS  ] int13_harddisk: function 48, ELDL out of range c5
-00057748177i[BIOS  ] int13_harddisk: function 48, ELDL out of range c6
-00057751530i[BIOS  ] int13_harddisk: function 48, ELDL out of range c7
-00057754883i[BIOS  ] int13_harddisk: function 48, ELDL out of range c8
-00057758236i[BIOS  ] int13_harddisk: function 48, ELDL out of range c9
-00057761590i[BIOS  ] int13_harddisk: function 48, ELDL out of range ca
-00057764944i[BIOS  ] int13_harddisk: function 48, ELDL out of range cb
-00057768298i[BIOS  ] int13_harddisk: function 48, ELDL out of range cc
-00057771652i[BIOS  ] int13_harddisk: function 48, ELDL out of range cd
-00057775006i[BIOS  ] int13_harddisk: function 48, ELDL out of range ce
-00057778360i[BIOS  ] int13_harddisk: function 48, ELDL out of range cf
-00057781713i[BIOS  ] int13_harddisk: function 48, ELDL out of range d0
-00057785066i[BIOS  ] int13_harddisk: function 48, ELDL out of range d1
-00057788419i[BIOS  ] int13_harddisk: function 48, ELDL out of range d2
-00057791772i[BIOS  ] int13_harddisk: function 48, ELDL out of range d3
-00057795125i[BIOS  ] int13_harddisk: function 48, ELDL out of range d4
-00057798478i[BIOS  ] int13_harddisk: function 48, ELDL out of range d5
-00057801831i[BIOS  ] int13_harddisk: function 48, ELDL out of range d6
-00057805184i[BIOS  ] int13_harddisk: function 48, ELDL out of range d7
-00057808537i[BIOS  ] int13_harddisk: function 48, ELDL out of range d8
-00057811890i[BIOS  ] int13_harddisk: function 48, ELDL out of range d9
-00057815244i[BIOS  ] int13_harddisk: function 48, ELDL out of range da
-00057818598i[BIOS  ] int13_harddisk: function 48, ELDL out of range db
-00057821952i[BIOS  ] int13_harddisk: function 48, ELDL out of range dc
-00057825306i[BIOS  ] int13_harddisk: function 48, ELDL out of range dd
-00057828660i[BIOS  ] int13_harddisk: function 48, ELDL out of range de
-00057832014i[BIOS  ] int13_harddisk: function 48, ELDL out of range df
-00060591325i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e1
-00060594908i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e2
-00060598491i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e3
-00060602074i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e4
-00060605657i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e5
-00060609240i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e6
-00060612823i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e7
-00060616019i[BIOS  ] int13_cdrom: function 48, ELDL out of range e8
-00060619215i[BIOS  ] int13_cdrom: function 48, ELDL out of range e9
-00060622412i[BIOS  ] int13_cdrom: function 48, ELDL out of range ea
-00060625609i[BIOS  ] int13_cdrom: function 48, ELDL out of range eb
-00060628806i[BIOS  ] int13_cdrom: function 48, ELDL out of range ec
-00060632003i[BIOS  ] int13_cdrom: function 48, ELDL out of range ed
-00060635200i[BIOS  ] int13_cdrom: function 48, ELDL out of range ee
-00060638397i[BIOS  ] int13_cdrom: function 48, ELDL out of range ef
-00066249564i[BXVGA ] VBE set bpp (32)
-00066249576i[BXVGA ] VBE set xres (1024)
-00066249588i[BXVGA ] VBE set yres (768)
-00066249670i[BXVGA ] VBE enabling x 1024, y 768, bpp 32, 3145728 bytes visible
-00185710751i[BIOS  ] *** int 15h function AX=ec00, BX=0002 not yet supported!
-14301720002i[      ] cpu loop quit, shutting down simulator
-14301720002i[CPU0  ] CPU is in long mode (halted)
-14301720002i[CPU0  ] CS.mode = 64 bit
-14301720002i[CPU0  ] SS.mode = 64 bit
-14301720002i[CPU0  ] EFER = 0x00000d01: ffxsr NXE LMA LME SCE
-14301720002i[CPU0  ] XCR0=0x00000001: tiledata tilecfg hwp lbr uintr hdc cet_s cet_u pasid pkru pt hi_zmm zmm_hi256 opmask bndcfg bndregs ymm sse FPU
-14301720002i[CPU0  ] | RAX=0000000000000000  RBX=ffffffff8000eec0
-14301720002i[CPU0  ] | RCX=0000000000000000  RDX=0000000000000000
-14301720002i[CPU0  ] | RSP=ffff9000000042d8  RBP=ffff900000004300
-14301720002i[CPU0  ] | RSI=0000000000000100  RDI=ffffffff8000eec0
-14301720002i[CPU0  ] |  R8=0000000000000000   R9=0000000000000000
-14301720002i[CPU0  ] | R10=ffff9000000041b3  R11=0000000000000000
-14301720002i[CPU0  ] | R12=00000000000000ff  R13=0000000000000000
-14301720002i[CPU0  ] | R14=0000000000000000  R15=0000000000000000
-14301720002i[CPU0  ] | EFLAGS=00000246: id vip vif ac vm rf nt IOPL=0 of df IF tf sf ZF af PF cf
-14301720002i[CPU0  ] | SEG sltr(index|ti|rpl)     base    limit G D
-14301720002i[CPU0  ] |  CS:0008( 0001| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  DS:0010( 0002| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  SS:0010( 0002| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  ES:0010( 0002| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  FS:0010( 0002| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  GS:0010( 0002| 0|  0) 00000000 00000000 0 0
-14301720002i[CPU0  ] |  MSR_FS_BASE:0000000000000000
-14301720002i[CPU0  ] |  MSR_GS_BASE:0000000000000000
-14301720002i[CPU0  ] | RIP=ffffffff80000189 (ffffffff80000189)
-14301720002i[CPU0  ] | CR0=0x80010011: PG cd nw ac WP ne ET ts em mp PE
-14301720002i[CPU0  ] | CR2=0x0000000000000000
-14301720002i[CPU0  ] | CR3=0x0000000000054000
-14301720002i[CPU0  ] | CR4=0x00000020: lass uintr pks cet pke smap smep keylock osxsave pcid fsgsbase smx vmx la57 umip osxmmexcpt osfxsr pce pge mce PAE pse de tsd pvi vme
-14301720002i[CPU0  ] 0xffffffff80000189>> mov edx, dword ptr ds:[rip+54549] : 8B1515D50000
-14301720002i[CMOS  ] Last time: 1793015950 tz=utc (Mon Oct 26 11:59:10   2026)
-14301720002i[XGUI  ] Exit
-14301720002i[      ] restoring default signal behavior
-14301720002i[SIM   ] quit_sim called with exit code 1
+00000346566i[KBD   ] reset-disable command received
+00000351818i[BIOS  ] Starting rombios32
+00000352256i[BIOS  ] Shutdown flag 0
+00000352864i[BIOS  ] ram_size=0x10000000
+00000353319i[BIOS  ] ram_end=256MB
+00000502865i[BIOS  ] Found 1 cpu(s)
+00000516823i[BIOS  ] bios_table_addr: 0x000fa168 end=0x000fcc00
+00000844639i[PCI   ] i440FX PMC write to PAM register 59 (TLB Flush)
+00001172574i[P2ISA ] PCI IRQ routing: PIRQA# set to 0x0b
+00001172598i[P2ISA ] PCI IRQ routing: PIRQB# set to 0x09
+00001172622i[P2ISA ] PCI IRQ routing: PIRQC# set to 0x0b
+00001172646i[P2ISA ] PCI IRQ routing: PIRQD# set to 0x09
+00001172656i[P2ISA ] write: ELCR2 = 0x0a
+00001173425i[BIOS  ] PIIX3/PIIX4 init: elcr=00 0a
+00001187101i[BIOS  ] PCI: bus=0 devfn=0x00: vendor_id=0x8086 device_id=0x1237 class=0x0600
+00001189445i[BIOS  ] PCI: bus=0 devfn=0x08: vendor_id=0x8086 device_id=0x7000 class=0x0601
+00001191628i[BIOS  ] PCI: bus=0 devfn=0x09: vendor_id=0x8086 device_id=0x7010 class=0x0101
+00001191863i[PIDE  ] BAR #4: i/o base address = 0xc000
+00001192479i[BIOS  ] region 4: 0x0000c000
+00001194514i[BIOS  ] PCI: bus=0 devfn=0x0a: vendor_id=0x8086 device_id=0x7020 class=0x0c03
+00001194727i[UHCI  ] BAR #4: i/o base address = 0xc020
+00001195343i[BIOS  ] region 4: 0x0000c020
+00001195471i[UHCI  ] new IRQ line = 9
+00001197393i[BIOS  ] PCI: bus=0 devfn=0x0b: vendor_id=0x8086 device_id=0x7113 class=0x0680
+00001197669i[ACPI  ] new IRQ line = 11
+00001197683i[ACPI  ] new IRQ line = 9
+00001197711i[ACPI  ] new PM base address: 0xb000
+00001197725i[ACPI  ] new SM base address: 0xb100
+00001197753i[PCI   ] setting SMRAM control register to 0x4a
+00001361888i[CPU0  ] Enter to System Management Mode
+00001361898i[CPU0  ] RSM: Resuming from System Management Mode
+00001525954i[PCI   ] setting SMRAM control register to 0x0a
+00001552617i[BIOS  ] MP table addr=0x000fa240 MPC table addr=0x000fa170 size=0xc8
+00001554324i[BIOS  ] SMBIOS table addr=0x000fa250
+00001556413i[BIOS  ] ACPI tables: RSDP addr=0x000fa370 ACPI DATA addr=0x0fff0000 size=0xff8
+00001559398i[BIOS  ] Firmware waking vector 0xfff00cc
+00001561652i[PCI   ] i440FX PMC write to PAM register 59 (TLB Flush)
+00001562382i[BIOS  ] bios_table_cur_addr: 0x000fa394
+00001662335i[VBIOS ] VGABios ID: vgabios.c 2025-01-08
+00001662414i[BXVGA ] VBE known Display Interface b0c0
+00001662454i[BXVGA ] VBE known Display Interface b0c5
+00001663875i[VBIOS ] VBE Bios ID: vbe.c 2025-01-08
+00005351640i[BIOS  ] IDE time out
+00052089764i[BIOS  ] Booting from 07c0:0000
+00057509828i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=80
+00057513567i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=81
+00057517306i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=82
+00057521045i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=83
+00057524784i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=84
+00057528523i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=85
+00057532262i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=86
+00057536001i[BIOS  ] int13_harddisk: function 48, unmapped device for ELDL=87
+00057539353i[BIOS  ] int13_harddisk: function 48, ELDL out of range 88
+00057542705i[BIOS  ] int13_harddisk: function 48, ELDL out of range 89
+00057546058i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8a
+00057549411i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8b
+00057552764i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8c
+00057556117i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8d
+00057559470i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8e
+00057562823i[BIOS  ] int13_harddisk: function 48, ELDL out of range 8f
+00057566175i[BIOS  ] int13_harddisk: function 48, ELDL out of range 90
+00057569527i[BIOS  ] int13_harddisk: function 48, ELDL out of range 91
+00057572879i[BIOS  ] int13_harddisk: function 48, ELDL out of range 92
+00057576231i[BIOS  ] int13_harddisk: function 48, ELDL out of range 93
+00057579583i[BIOS  ] int13_harddisk: function 48, ELDL out of range 94
+00057582935i[BIOS  ] int13_harddisk: function 48, ELDL out of range 95
+00057586287i[BIOS  ] int13_harddisk: function 48, ELDL out of range 96
+00057589639i[BIOS  ] int13_harddisk: function 48, ELDL out of range 97
+00057592991i[BIOS  ] int13_harddisk: function 48, ELDL out of range 98
+00057596343i[BIOS  ] int13_harddisk: function 48, ELDL out of range 99
+00057599696i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9a
+00057603049i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9b
+00057606402i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9c
+00057609755i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9d
+00057613108i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9e
+00057616461i[BIOS  ] int13_harddisk: function 48, ELDL out of range 9f
+00057619814i[BIOS  ] int13_harddisk: function 48, ELDL out of range a0
+00057623167i[BIOS  ] int13_harddisk: function 48, ELDL out of range a1
+00057626520i[BIOS  ] int13_harddisk: function 48, ELDL out of range a2
+00057629873i[BIOS  ] int13_harddisk: function 48, ELDL out of range a3
+00057633226i[BIOS  ] int13_harddisk: function 48, ELDL out of range a4
+00057636579i[BIOS  ] int13_harddisk: function 48, ELDL out of range a5
+00057639932i[BIOS  ] int13_harddisk: function 48, ELDL out of range a6
+00057643285i[BIOS  ] int13_harddisk: function 48, ELDL out of range a7
+00057646638i[BIOS  ] int13_harddisk: function 48, ELDL out of range a8
+00057649991i[BIOS  ] int13_harddisk: function 48, ELDL out of range a9
+00057653345i[BIOS  ] int13_harddisk: function 48, ELDL out of range aa
+00057656699i[BIOS  ] int13_harddisk: function 48, ELDL out of range ab
+00057660053i[BIOS  ] int13_harddisk: function 48, ELDL out of range ac
+00057663407i[BIOS  ] int13_harddisk: function 48, ELDL out of range ad
+00057666761i[BIOS  ] int13_harddisk: function 48, ELDL out of range ae
+00057670115i[BIOS  ] int13_harddisk: function 48, ELDL out of range af
+00057673468i[BIOS  ] int13_harddisk: function 48, ELDL out of range b0
+00057676844i[BIOS  ] int13_harddisk: function 48, ELDL out of range b1
+00057680197i[BIOS  ] int13_harddisk: function 48, ELDL out of range b2
+00057683550i[BIOS  ] int13_harddisk: function 48, ELDL out of range b3
+00057686903i[BIOS  ] int13_harddisk: function 48, ELDL out of range b4
+00057690256i[BIOS  ] int13_harddisk: function 48, ELDL out of range b5
+00057693609i[BIOS  ] int13_harddisk: function 48, ELDL out of range b6
+00057696962i[BIOS  ] int13_harddisk: function 48, ELDL out of range b7
+00057700315i[BIOS  ] int13_harddisk: function 48, ELDL out of range b8
+00057703668i[BIOS  ] int13_harddisk: function 48, ELDL out of range b9
+00057707022i[BIOS  ] int13_harddisk: function 48, ELDL out of range ba
+00057710376i[BIOS  ] int13_harddisk: function 48, ELDL out of range bb
+00057713730i[BIOS  ] int13_harddisk: function 48, ELDL out of range bc
+00057717084i[BIOS  ] int13_harddisk: function 48, ELDL out of range bd
+00057720438i[BIOS  ] int13_harddisk: function 48, ELDL out of range be
+00057723792i[BIOS  ] int13_harddisk: function 48, ELDL out of range bf
+00057727145i[BIOS  ] int13_harddisk: function 48, ELDL out of range c0
+00057730498i[BIOS  ] int13_harddisk: function 48, ELDL out of range c1
+00057733851i[BIOS  ] int13_harddisk: function 48, ELDL out of range c2
+00057737204i[BIOS  ] int13_harddisk: function 48, ELDL out of range c3
+00057740557i[BIOS  ] int13_harddisk: function 48, ELDL out of range c4
+00057743910i[BIOS  ] int13_harddisk: function 48, ELDL out of range c5
+00057747263i[BIOS  ] int13_harddisk: function 48, ELDL out of range c6
+00057750616i[BIOS  ] int13_harddisk: function 48, ELDL out of range c7
+00057753969i[BIOS  ] int13_harddisk: function 48, ELDL out of range c8
+00057757322i[BIOS  ] int13_harddisk: function 48, ELDL out of range c9
+00057760676i[BIOS  ] int13_harddisk: function 48, ELDL out of range ca
+00057764030i[BIOS  ] int13_harddisk: function 48, ELDL out of range cb
+00057767384i[BIOS  ] int13_harddisk: function 48, ELDL out of range cc
+00057770738i[BIOS  ] int13_harddisk: function 48, ELDL out of range cd
+00057774092i[BIOS  ] int13_harddisk: function 48, ELDL out of range ce
+00057777446i[BIOS  ] int13_harddisk: function 48, ELDL out of range cf
+00057780799i[BIOS  ] int13_harddisk: function 48, ELDL out of range d0
+00057784152i[BIOS  ] int13_harddisk: function 48, ELDL out of range d1
+00057787505i[BIOS  ] int13_harddisk: function 48, ELDL out of range d2
+00057790858i[BIOS  ] int13_harddisk: function 48, ELDL out of range d3
+00057794211i[BIOS  ] int13_harddisk: function 48, ELDL out of range d4
+00057797564i[BIOS  ] int13_harddisk: function 48, ELDL out of range d5
+00057800917i[BIOS  ] int13_harddisk: function 48, ELDL out of range d6
+00057804270i[BIOS  ] int13_harddisk: function 48, ELDL out of range d7
+00057807623i[BIOS  ] int13_harddisk: function 48, ELDL out of range d8
+00057810976i[BIOS  ] int13_harddisk: function 48, ELDL out of range d9
+00057814330i[BIOS  ] int13_harddisk: function 48, ELDL out of range da
+00057817684i[BIOS  ] int13_harddisk: function 48, ELDL out of range db
+00057821038i[BIOS  ] int13_harddisk: function 48, ELDL out of range dc
+00057824392i[BIOS  ] int13_harddisk: function 48, ELDL out of range dd
+00057827746i[BIOS  ] int13_harddisk: function 48, ELDL out of range de
+00057831100i[BIOS  ] int13_harddisk: function 48, ELDL out of range df
+00060588227i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e1
+00060591810i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e2
+00060595393i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e3
+00060598976i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e4
+00060602559i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e5
+00060606142i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e6
+00060609725i[BIOS  ] int13_cdrom: function 48, unmapped device for ELDL=e7
+00060612921i[BIOS  ] int13_cdrom: function 48, ELDL out of range e8
+00060616117i[BIOS  ] int13_cdrom: function 48, ELDL out of range e9
+00060619314i[BIOS  ] int13_cdrom: function 48, ELDL out of range ea
+00060622511i[BIOS  ] int13_cdrom: function 48, ELDL out of range eb
+00060625708i[BIOS  ] int13_cdrom: function 48, ELDL out of range ec
+00060628905i[BIOS  ] int13_cdrom: function 48, ELDL out of range ed
+00060632102i[BIOS  ] int13_cdrom: function 48, ELDL out of range ee
+00060635299i[BIOS  ] int13_cdrom: function 48, ELDL out of range ef
+00066241460i[BXVGA ] VBE set bpp (32)
+00066241472i[BXVGA ] VBE set xres (1024)
+00066241484i[BXVGA ] VBE set yres (768)
+00066241566i[BXVGA ] VBE enabling x 1024, y 768, bpp 32, 3145728 bytes visible
+00185714125i[BIOS  ] *** int 15h function AX=ec00, BX=0002 not yet supported!
+56639903315i[CPU0  ] CPU is in long mode (active)
+56639903315i[CPU0  ] CS.mode = 64 bit
+56639903315i[CPU0  ] SS.mode = 64 bit
+56639903315i[CPU0  ] EFER = 0x00000d01: ffxsr NXE LMA LME SCE
+56639903315i[CPU0  ] XCR0=0x00000001: tiledata tilecfg hwp lbr uintr hdc cet_s cet_u pasid pkru pt hi_zmm zmm_hi256 opmask bndcfg bndregs ymm sse FPU
+56639903315i[CPU0  ] | RAX=0000000000000010  RBX=ffffffff8000eec0
+56639903315i[CPU0  ] | RCX=0000000000000064  RDX=0000000000989680
+56639903315i[CPU0  ] | RSP=ffff900000004248  RBP=ffff900000004300
+56639903315i[CPU0  ] | RSI=0000000000000020  RDI=0000000000000000
+56639903315i[CPU0  ] |  R8=0000000000000000   R9=0000000000000000
+56639903315i[CPU0  ] | R10=ffff9000000041b3  R11=0000000000000000
+56639903315i[CPU0  ] | R12=00000000000000ff  R13=0000000000000000
+56639903315i[CPU0  ] | R14=0000000000000000  R15=0000000000000000
+56639903315i[CPU0  ] | EFLAGS=00000283: id vip vif ac vm rf nt IOPL=0 of df IF tf SF zf af pf CF
+56639903315i[CPU0  ] | SEG sltr(index|ti|rpl)     base    limit G D
+56639903315i[CPU0  ] |  CS:0008( 0001| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  DS:0010( 0002| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  SS:0010( 0002| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  ES:0010( 0002| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  FS:0010( 0002| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  GS:0010( 0002| 0|  0) 00000000 00000000 0 0
+56639903315i[CPU0  ] |  MSR_FS_BASE:0000000000000000
+56639903315i[CPU0  ] |  MSR_GS_BASE:0000000000000000
+56639903315i[CPU0  ] | RIP=ffffffff80009c45 (ffffffff80009c45)
+56639903315i[CPU0  ] | CR0=0x80010011: PG cd nw ac WP ne ET ts em mp PE
+56639903315i[CPU0  ] | CR2=0x0000000000000000
+56639903315i[CPU0  ] | CR3=0x0000000000054000
+56639903315i[CPU0  ] | CR4=0x00000020: lass uintr pks cet pke smap smep keylock osxsave pcid fsgsbase smx vmx la57 umip osxmmexcpt osfxsr pce pge mce PAE pse de tsd pvi vme
+56639903315i[CMOS  ] Last time: 1796047073 tz=utc (Mon Nov 30 13:57:53   2026)
+56639903315i[XGUI  ] Exit
+56639903315i[SIM   ] quit_sim called with exit code 0

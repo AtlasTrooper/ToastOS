@@ -20,7 +20,7 @@
 #include "mmu/heap.h"
 #include "multitasking/task.h"
 #include "syscalls/syscall.h"
-
+#include "drivers/ahci.h"
 static volatile struct limine_framebuffer_request framebuffer_request = {
     .id = LIMINE_FRAMEBUFFER_REQUEST,
     .revision = 0
@@ -54,7 +54,7 @@ void _start(void) {
     init_pmm();
     init_vmm();
     init_kheap();
-    
+    init_AHCI();
     init_multitasking();
 
 }
