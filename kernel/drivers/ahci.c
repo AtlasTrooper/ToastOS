@@ -1,20 +1,39 @@
 #include "ahci.h"
-#define	SATA_SIG_ATA	0x00000101	// SATA drive
-#define	SATA_SIG_ATAPI	0xEB140101	// SATAPI drive
-#define	SATA_SIG_SEMB	0xC33C0101	// Enclosure management bridge
-#define	SATA_SIG_PM	0x96690101	// Port multiplier
 
-#define AHCI_DEV_NULL 0
-#define AHCI_DEV_SATA 1
-#define AHCI_DEV_SEMB 2
-#define AHCI_DEV_PM 3
-#define AHCI_DEV_SATAPI 4
+#pragma region PCI_DEFS
 
-#define HBA_PORT_IPM_ACTIVE 1
-#define HBA_PORT_DET_PRESENT 3
+#define NUM_PORTS 32
 
-#define ATA_DEV_BUSY 0x80
-#define ATA_DEV_DRQ 0x08
+#define PCI_ADDR 0xCF8
+#define PCI_DATA 0xCFC
+
+#define PCI_REG_ID 0x00
+#define PCI_REG_CMD 0x04 
+#define PCI_REG_TYPE 0x08
+
+//Global PCI locations
+#define PCI_REG_HEADER          0x0C    /* [23:16] header type (bit7 = multifn) */
+#define PCI_REG_BAR5            0x24    // ABAR
+#define PCI_REG_CAP_PTR         0x34    /* [7:0] capabilities list pointer      */
+#define PCI_REG_INT             0x3C    /* [7:0] interrupt line [15:8] pin      */
+
+//PCI_CMD_REG_structure
+#define PCI_CMD_IO_SPACE        (1u << 0)
+#define PCI_CMD_MEM_SPACE       (1u << 1)
+#define PCI_CMD_BUS_MASTER      (1u << 2)
+#define PCI_CMD_INT_DISABLE     (1u << 10)
+ 
+// Class codes
+#define PCI_CLASS_MASS_STORAGE  0x01
+#define PCI_SUBCLASS_SATA       0x06
+#define PCI_PROGIF_AHCI         0x01
+
+//no device
+#define NO_DEVICE_VENDOR_PORT 0xFFFF
+#define NO_DEVICE_RET 0xFFFFFFFF
+
+#pragma endregion
+
 
 #pragma region OSdev_helper_funcs
 //Checks if port is present and active, and if so returns it's type
@@ -213,6 +232,47 @@ int find_cmdslot(HBA_PORT *port){
 
 #pragma endregion 
 
+static uint32_t pci_read_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
+	uint32_t addr = (1 <<31) | (uint32_t)(bus << 16) | (uint32_t)(device << 11) | (uint32_t)(func << 8) | (func & 0xFC);
+	outl(PCI_ADDR, addr);
+	return inl(PCI_DATA);
+}
+
+static void pci_write_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset, uint32_t val) {
+	uint32_t addr = (1 <<31) | (uint32_t)(bus << 16) | (uint32_t)(device << 11) | (uint32_t)(func << 8) | (func & 0xFC);
+	outl(PCI_ADDR, addr);
+	outl(PCI_DATA, val);
+}
+
 void init_AHCI() {
-    
+	//Init step 1: int, dma, memspace access in  pci reg
+	uint32_t barf = NULL;
+	//find BAR5
+	for(int i = 0; i < 256; i++) {
+		uint32_t dev_confirm;
+		uint32_t class;
+		for(int j = 0; j < 32; j++) {
+			for(int k = 0x00; k < 0x08; k++) {
+				dev_confirm = pci_read_32(i,j,k,0x00);
+				if (k == 0 && ((dev_confirm == NO_DEVICE_RET) ||
+					(dev_confirm == NO_DEVICE_VENDOR_PORT))) {break;}
+				class = pci_read_32(i,j,k, 0x08);
+				if(((class>>24) & 0xFF) == PCI_CLASS_MASS_STORAGE
+				&& ((class>>16) & 0xFF) == PCI_SUBCLASS_SATA
+				&& ((class>>8) & 0xFF) == PCI_PROGIF_AHCI)
+				{barf = read(i,j,k, PCI_REG_BAR5); break;}
+				
+			}
+			if(barf) break;
+		}
+		if(barf) break;
+	}
+	uint32_t abar = barf &= 0xFFFFFFF0;
+
+	//mark as uncacheable and reserve space
+
+	//enable ahci mode
+
+	//calc cap and pi
+
 }

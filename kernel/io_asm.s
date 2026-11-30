@@ -1,5 +1,7 @@
 .global outb
 .global inb
+.global inl
+.global outl
 
 # outb(uint16_t port, uint8_t data)
 # port -> di, data -> sil
@@ -14,4 +16,16 @@ outb:
 inb:
     mov %di, %dx
     in %dx, %al
+    ret
+
+#long versions
+outl:
+    movl %edi, %edx
+    movl %esi, %eax
+    outl %eax, %edx
+    ret
+
+inl:
+    movl %edi, %edx
+    in %edx, %eax
     ret
