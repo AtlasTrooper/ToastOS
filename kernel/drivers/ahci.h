@@ -4,6 +4,8 @@
 #include "../stdlib/stdio.h"
 #include "../io.h"
 #include "../util.h"
+#include "../mmu/heap.h"
+#include "../idt/idt.h"
 
 #define	SATA_SIG_ATA	0x00000101	// SATA drive
 #define	SATA_SIG_ATAPI	0xEB140101	// SATAPI drive

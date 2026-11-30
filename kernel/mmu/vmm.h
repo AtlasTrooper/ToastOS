@@ -7,8 +7,12 @@
 #define PTE_PRESENT   (1ULL <<  0)
 #define PTE_WRITE     (1ULL <<  1)
 #define PTE_USER      (1ULL <<  2)
+#define PTE_PWT       (1ULL <<  3)   /* Page Write-Through */
+#define PTE_PCD       (1ULL <<  4)   /* Page Cache Disable */
 #define PTE_PS        (1ULL <<  7)
 #define PTE_NX        (1ULL << 63)   /* only valid once EFER.NXE is on, use vmm_nx_flag() */
+
+#define VMM_FLAGS_KERNEL_MMIO (PTE_PRESENT | PTE_WRITE | PTE_PCD | PTE_PWT)
 
 #define VMM_FLAGS_KERNEL_RW   (PTE_PRESENT | PTE_WRITE)
 #define VMM_FLAGS_KERNEL_RO   (PTE_PRESENT)

@@ -32,6 +32,8 @@
 #define NO_DEVICE_VENDOR_PORT 0xFFFF
 #define NO_DEVICE_RET 0xFFFFFFFF
 
+#define AHCI_MMIO_VIRT_BASE 0xFFFFA00000000000ULL
+
 #pragma endregion
 
 
@@ -255,8 +257,8 @@ static void pci_write_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offs
 
 void init_AHCI() {
 	//Init step 1: int, dma, memspace access in  pci reg
-	uint32_t barf;
-	//find BAR5
+	//step 2, find BARV
+	uint32_t barf = 0;
 	for(int i = 0; i < 256; i++) {
 		uint32_t dev_confirm;
 		uint32_t class;
@@ -269,17 +271,33 @@ void init_AHCI() {
 				if(((class>>24) & 0xFF) == PCI_CLASS_MASS_STORAGE
 				&& ((class>>16) & 0xFF) == PCI_SUBCLASS_SATA
 				&& ((class>>8) & 0xFF) == PCI_PROGIF_AHCI)
-				{barf = pci_read_32(i,j,k, PCI_REG_BAR5); break;}
+				{
+					barf = pci_read_32(i,j,k, PCI_REG_BAR5);
+					uint32_t pci_ctrl_output = (pci_read_32(i,j,k, 0x04) | 0x0006)& ~0x0400;
+					pci_write_32(i,j,k,0x04, pci_ctrl_output);
+					goto found;
+				}
 				
 			}
-			if(barf) break;
 		}
-		if(barf) break;
 	}
+	found:
+	if(barf ==0) KPANIC(NULL, "ahci: no controller or invalid BARF"); //for now
 	barf &= ~0xFu;
 
-	uint32_t* abar_virt = get_virt_addr(barf);
-	HBA_MEM* abar_mem = (HBA_MEM*)abar_virt;
+	//mmio and PCD
+	uint64_t abar_phys_page = (uint64_t)barf & ~0xFFFULL;
+	uint64_t abar_page_off  = (uint64_t)barf & 0xFFFULL;
+	for(int i = 0; i <2;i++){
+		int is_abar_resered = vmm_map_page(vmm_get_kernel_context(),
+								AHCI_MMIO_VIRT_BASE+(i*PAGE_SIZE),
+								abar_phys_page + (i*PAGE_SIZE),
+								VMM_FLAGS_KERNEL_MMIO | vmm_nx_flag()
+		);
+		if(is_abar_resered != 0) KPANIC(NULL, "ahci: failed to reserve memory for abar");
+	}
+
+	volatile HBA_MEM *abar_mem = (HBA_MEM*)(AHCI_MMIO_VIRT_BASE + abar_page_off);
 	
 	abar_mem->ghc |= (1<<31);
 	
