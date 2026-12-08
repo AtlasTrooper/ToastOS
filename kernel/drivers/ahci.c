@@ -36,208 +36,79 @@
 
 #pragma endregion
 
+//AHCI HBA controller state
+static volatile HBA_MEM *abar_mem = NULL;
+static uint32_t abar_phys = 0;
+static uint32_t max_ports = 0;
+static uint32_t num_cmd_slots = 0;
+static uint32_t implemented_ports = 0;
 
-// #pragma region OSdev_helper_funcs
-// //Checks if port is present and active, and if so returns it's type
-// void probe_port(HBA_MEM *abar){
-// 	// Search disk in implemented ports
-// 	uint32_t pi = abar->pi;
-// 	int i = 0;
-// 	while (i<32)
-// 	{
-// 		if (pi & 1)
-// 		{
-// 			int dt = check_type(&abar->ports[i]);
-// 			if (dt == AHCI_DEV_SATA)
-// 			{
-// 				trace_ahci("SATA drive found at port %d\n", i);
-// 			}
-// 			else if (dt == AHCI_DEV_SATAPI)
-// 			{
-// 				trace_ahci("SATAPI drive found at port %d\n", i);
-// 			}
-// 			else if (dt == AHCI_DEV_SEMB)
-// 			{
-// 				trace_ahci("SEMB drive found at port %d\n", i);
-// 			}
-// 			else if (dt == AHCI_DEV_PM)
-// 			{
-// 				trace_ahci("PM drive found at port %d\n", i);
-// 			}
-// 			else
-// 			{
-// 				trace_ahci("No drive found at port %d\n", i);
-// 			}
-// 		}
+// Check device type
+static int check_type(volatile HBA_PORT *port){
+	uint32_t ssts = port->ssts;
 
-// 		pi >>= 1;
-// 		i ++;
-// 	}
-// }
+	uint8_t ipm = (ssts >> 8) & 0x0F;
+	uint8_t det = ssts & 0x0F;
 
-// // Check device type
-// static int check_type(HBA_PORT *port){
-// 	uint32_t ssts = port->ssts;
+	if (det != HBA_PORT_DET_PRESENT)	// Check drive status
+		return AHCI_DEV_NULL;
+	if (ipm != HBA_PORT_IPM_ACTIVE)
+		return AHCI_DEV_NULL;
 
-// 	uint8_t ipm = (ssts >> 8) & 0x0F;
-// 	uint8_t det = ssts & 0x0F;
+	switch (port->sig)
+	{
+	case SATA_SIG_ATAPI:
+		return AHCI_DEV_SATAPI;
+	case SATA_SIG_SEMB:
+		return AHCI_DEV_SEMB;
+	case SATA_SIG_PM:
+		return AHCI_DEV_PM;
+	default:
+		return AHCI_DEV_SATA;
+	}
+}
 
-// 	if (det != HBA_PORT_DET_PRESENT)	// Check drive status
-// 		return AHCI_DEV_NULL;
-// 	if (ipm != HBA_PORT_IPM_ACTIVE)
-// 		return AHCI_DEV_NULL;
+// Checks if port is present and active, and if so returns its type
+void probe_port(volatile HBA_MEM *abar){
+	if (!abar)
+		return;
 
-// 	switch (port->sig)
-// 	{
-// 	case SATA_SIG_ATAPI:
-// 		return AHCI_DEV_SATAPI;
-// 	case SATA_SIG_SEMB:
-// 		return AHCI_DEV_SEMB;
-// 	case SATA_SIG_PM:
-// 		return AHCI_DEV_PM;
-// 	default:
-// 		return AHCI_DEV_SATA;
-// 	}
-// }
+	// Search disk in implemented ports
+	uint32_t pi = abar->pi;
+	int i = 0;
+	while (i < 32 && i < (int)max_ports)
+	{
+		if (pi & 1u)
+		{
+			int dt = check_type(&abar->ports[i]);
+			switch (dt) {
+				case AHCI_DEV_SATA:
+					trace_ahci("SATA drive found at port %d\n", i);
+					break;
+				case AHCI_DEV_SATAPI:
+					trace_ahci("SATAPI drive found at port %d\n", i);
+					break;
+				case AHCI_DEV_SEMB:
+					trace_ahci("SEMB drive found at port %d\n", i);
+					break;
+				case AHCI_DEV_PM:
+					trace_ahci("PM drive found at port %d\n", i);
+					break;
+				default:
+					trace_ahci("No drive found at port %d\n", i);
+					break;
+			}
+		}
 
-// // Start command engine
-// void start_cmd(HBA_PORT *port){
-// 	// Wait until CR (bit15) is cleared
-// 	while (port->cmd & HBA_PxCMD_CR)
-// 		;
-
-// 	// Set FRE (bit4) and ST (bit0)
-// 	port->cmd |= HBA_PxCMD_FRE;
-// 	port->cmd |= HBA_PxCMD_ST; 
-// }
-
-// // Stop command engine
-// void stop_cmd(HBA_PORT *port){
-// 	// Clear ST (bit0)
-// 	port->cmd &= ~HBA_PxCMD_ST;
-
-// 	// Clear FRE (bit4)
-// 	port->cmd &= ~HBA_PxCMD_FRE;
-
-// 	// Wait until FR (bit14), CR (bit15) are cleared
-// 	while(1)
-// 	{
-// 		if (port->cmd & HBA_PxCMD_FR)
-// 			continue;
-// 		if (port->cmd & HBA_PxCMD_CR)
-// 			continue;
-// 		break;
-// 	}
-
-// }
-
-// bool read(HBA_PORT *port, uint32_t startl, uint32_t starth, uint32_t count, uint16_t *buf){
-// 	port->is = (uint32_t) -1;		// Clear pending interrupt bits
-// 	int spin = 0; // Spin lock timeout counter
-// 	int slot = find_cmdslot(port);
-// 	if (slot == -1)
-// 		return false;
-
-// 	HBA_CMD_HEADER *cmdheader = (HBA_CMD_HEADER*)port->clb;
-// 	cmdheader += slot;
-// 	cmdheader->cfl = sizeof(FIS_REG_H2D)/sizeof(uint32_t);	// Command FIS size
-// 	cmdheader->w = 0;		// Read from device
-// 	cmdheader->prdtl = (uint16_t)((count-1)>>4) + 1;	// PRDT entries count
-
-// 	HBA_CMD_TBL *cmdtbl = (HBA_CMD_TBL*)(cmdheader->ctba);
-// 	memset(cmdtbl, 0, sizeof(HBA_CMD_TBL) +
-//  		(cmdheader->prdtl-1)*sizeof(HBA_PRDT_ENTRY));
-
-// 	// 8K bytes (16 sectors) per PRDT
-// 	for (int i=0; i<cmdheader->prdtl-1; i++)
-// 	{
-// 		cmdtbl->prdt_entry[i].dba = (uint32_t) buf;
-// 		cmdtbl->prdt_entry[i].dbc = 8*1024-1;	// 8K bytes (this value should always be set to 1 less than the actual value)
-// 		cmdtbl->prdt_entry[i].i = 1;
-// 		buf += 4*1024;	// 4K words
-// 		count -= 16;	// 16 sectors
-// 	}
-// 	// Last entry
-// 	cmdtbl->prdt_entry[i].dba = (uint32_t) buf;
-// 	cmdtbl->prdt_entry[i].dbc = (count<<9)-1;	// 512 bytes per sector
-// 	cmdtbl->prdt_entry[i].i = 1;
-
-// 	// Setup command
-// 	FIS_REG_H2D *cmdfis = (FIS_REG_H2D*)(&cmdtbl->cfis);
-
-// 	cmdfis->fis_type = FIS_TYPE_REG_H2D;
-// 	cmdfis->c = 1;	// Command
-// 	cmdfis->command = ATA_CMD_READ_DMA_EX;
-
-// 	cmdfis->lba0 = (uint8_t)startl;
-// 	cmdfis->lba1 = (uint8_t)(startl>>8);
-// 	cmdfis->lba2 = (uint8_t)(startl>>16);
-// 	cmdfis->device = 1<<6;	// LBA mode
-
-// 	cmdfis->lba3 = (uint8_t)(startl>>24);
-// 	cmdfis->lba4 = (uint8_t)starth;
-// 	cmdfis->lba5 = (uint8_t)(starth>>8);
-
-// 	cmdfis->countl = count & 0xFF;
-// 	cmdfis->counth = (count >> 8) & 0xFF;
-
-// 	// The below loop waits until the port is no longer busy before issuing a new command
-// 	while ((port->tfd & (ATA_DEV_BUSY | ATA_DEV_DRQ)) && spin < 1000000)
-// 	{
-// 		spin++;
-// 	}
-// 	if (spin == 1000000)
-// 	{
-// 		trace_ahci("Port is hung\n");
-// 		return FALSE;
-// 	}
-
-// 	port->ci = 1<<slot;	// Issue command
-
-// 	// Wait for completion
-// 	while (1)
-// 	{
-// 		// In some longer duration reads, it may be helpful to spin on the DPS bit 
-// 		// in the PxIS port field as well (1 << 5)
-// 		if ((port->ci & (1<<slot)) == 0) 
-// 			break;
-// 		if (port->is & HBA_PxIS_TFES)	// Task file error
-// 		{
-// 			trace_ahci("Read disk error\n");
-// 			return FALSE;
-// 		}
-// 	}
-
-// 	// Check again
-// 	if (port->is & HBA_PxIS_TFES)
-// 	{
-// 		trace_ahci("Read disk error\n");
-// 		return FALSE;
-// 	}
-
-// 	return true;
-// }
-
-// // Find a free command list slot
-// int find_cmdslot(HBA_PORT *port){
-// 	// If not set in SACT and CI, the slot is free
-// 	uint32_t slots = (port->sact | port->ci);
-// 	for (int i=0; i< slots; i++)
-// 	{
-// 		if ((slots&1) == 0)
-// 			return i;
-// 		slots >>= 1;
-// 	}
-// 	trace_ahci("Cannot find free command list entry\n");
-// 	return -1;
-// }
-
-// #pragma endregion 
+		pi >>= 1;
+		i++;
+	}
+}
 
 static uint32_t pci_read_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
-	uint32_t addr = (1 <<31) |
+	uint32_t addr = (1u << 31) |
 	   (uint32_t)(bus << 16) |
-	(uint32_t)(device << 11) |
+	   (uint32_t)(device << 11) |
 	   (uint32_t)(func << 8) |
 	   (offset & 0xFC);
 	outl(PCI_ADDR, addr);
@@ -245,9 +116,9 @@ static uint32_t pci_read_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t o
 }
 
 static void pci_write_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset, uint32_t val) {
-	uint32_t addr = (1 <<31) |
+	uint32_t addr = (1u << 31) |
 	   (uint32_t)(bus << 16) |
-    (uint32_t)(device << 11) | 
+	   (uint32_t)(device << 11) | 
 	   (uint32_t)(func << 8) |
 	   (offset & 0xFC);
 
@@ -256,73 +127,101 @@ static void pci_write_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offs
 }
 
 void init_AHCI() {
-	//Init step 1: int, dma, memspace access in  pci reg
-	//step 2, find BARV
+	// Step 1 & 2: Find AHCI controller via PCI and read BAR5 (ABAR)
 	uint32_t barf = 0;
-	for(int i = 0; i < 256; i++) {
+	for (int i = 0; i < 256; i++) {
 		uint32_t dev_confirm;
 		uint32_t class;
-		for(int j = 0; j < 32; j++) {
-			for(int k = 0x00; k < 0x08; k++) {
-				dev_confirm = pci_read_32(i,j,k,0x00);
+		for (int j = 0; j < 32; j++) {
+			for (int k = 0x00; k < 0x08; k++) {
+				dev_confirm = pci_read_32(i, j, k, 0x00);
 				if (k == 0 && ((dev_confirm == NO_DEVICE_RET) ||
-					(dev_confirm == NO_DEVICE_VENDOR_PORT))) {break;}
-				class = pci_read_32(i,j,k, 0x08);
-				if(((class>>24) & 0xFF) == PCI_CLASS_MASS_STORAGE
-				&& ((class>>16) & 0xFF) == PCI_SUBCLASS_SATA
-				&& ((class>>8) & 0xFF) == PCI_PROGIF_AHCI)
+					(dev_confirm == NO_DEVICE_VENDOR_PORT))) {
+					break;
+				}
+				class = pci_read_32(i, j, k, 0x08);
+				if (((class >> 24) & 0xFF) == PCI_CLASS_MASS_STORAGE
+				&& ((class >> 16) & 0xFF) == PCI_SUBCLASS_SATA
+				&& ((class >> 8) & 0xFF) == PCI_PROGIF_AHCI)
 				{
-					barf = pci_read_32(i,j,k, PCI_REG_BAR5);
-					uint32_t pci_ctrl_output = (pci_read_32(i,j,k, 0x04) | 0x0006)& ~0x0400;
-					pci_write_32(i,j,k,0x04, pci_ctrl_output);
+					barf = pci_read_32(i, j, k, PCI_REG_BAR5);
+					uint32_t pci_ctrl_output = (pci_read_32(i, j, k, 0x04) | 0x0006) & ~0x0400;
+					pci_write_32(i, j, k, 0x04, pci_ctrl_output);
 					goto found;
 				}
-				
 			}
 		}
 	}
-	found:
-	if(barf ==0) KPANIC(NULL, "ahci: no controller or invalid BARF"); //for now
+
+found:
+	if (barf == 0)
+		KPANIC(NULL, "ahci: no controller or invalid BARF");
 	barf &= ~0xFu;
+	abar_phys = barf;
 
-	//mmio and PCD
-	uint64_t abar_phys_page = (uint64_t)barf & ~0xFFFULL;
-	uint64_t abar_page_off  = (uint64_t)barf & 0xFFFULL;
-	for(int i = 0; i <2;i++){
-		int is_abar_resered = vmm_map_page(vmm_get_kernel_context(),
-								AHCI_MMIO_VIRT_BASE+(i*PAGE_SIZE),
-								abar_phys_page + (i*PAGE_SIZE),
-								VMM_FLAGS_KERNEL_MMIO | vmm_nx_flag()
+	// Step 3: Map ABAR MMIO pages as uncacheable
+	uint64_t abar_phys_page = (uint64_t)abar_phys & ~0xFFFULL;
+	uint64_t abar_page_off  = (uint64_t)abar_phys & 0xFFFULL;
+	for (int i = 0; i < 2; i++) {
+		int is_abar_reserved = vmm_map_page(
+			vmm_get_kernel_context(),
+			AHCI_MMIO_VIRT_BASE + (i * PAGE_SIZE),
+			abar_phys_page + (i * PAGE_SIZE),
+			VMM_FLAGS_KERNEL_MMIO | vmm_nx_flag()
 		);
-		if(is_abar_resered != 0) KPANIC(NULL, "ahci: failed to reserve memory for abar");
+		if (is_abar_reserved != 0)
+			KPANIC(NULL, "ahci: failed to reserve memory for abar");
 	}
 
-	volatile HBA_MEM *abar_mem = (HBA_MEM*)(AHCI_MMIO_VIRT_BASE + abar_page_off);
-	
-	abar_mem->ghc |= (1<<31);
+	abar_mem = (volatile HBA_MEM *)(AHCI_MMIO_VIRT_BASE + abar_page_off);
 
-	if(abar_mem->cap2 & 0x1 != 0){
-		/*
-		BIOS handoff sequence.
+	// Step 4: BIOS/OS handoff (if CAP2.BOH is supported)
+	if ((abar_mem->cap2 & 0x1u) != 0) {
+		abar_mem->bohc |= 0x2u;
+		if ((abar_mem->bohc & 0x1u) == 0x1u) {
+			for (int bos_loops = 0; bos_loops < 50 && (abar_mem->bohc & 0x1u) != 0; bos_loops++) {
+				timer_wait_t(MILLISEC_TO_TICKS(10));
+			}
 
-		key bits and whatnot:
-		Bit 0 (0x00000001 — BOS): BIOS Owned Semaphore. Set by firmware when BIOS owns the HBA.
-		Bit 1 (0x00000002 — OOS): OS Owned Semaphore. Set by the OS driver to request ownership.
-		Bit 3 (0x00000008 — BB): BIOS Busy. Firmware sets this while completing a handoff transition.
-		Bit 4 (0x00000010 — OOC): OS Ownership Change status bit (write-1-to-clear if used).
-		*/
-
-		abar_mem->bohc |= 0x2;
-		if(abar_mem->bohc & 0x1 == 0x1) {
-			
+			if ((abar_mem->bohc & 0x1u) == 0) {
+				if ((abar_mem->bohc & 0x8u) != 0) {
+					for (int bb_loops = 0; bb_loops < 50 && (abar_mem->bohc & 0x8u) != 0; bb_loops++) {
+						timer_wait_t(MILLISEC_TO_TICKS(10));
+					}
+				}
+				if ((abar_mem->bohc & 0x8u) != 0) {
+					debug_print_hex("[WARNING]: BB NOT CLEAR, BOHC currently set to: ", abar_mem->bohc);
+				}
+			} else {
+				debug_print_hex("[WARNING]: BOS NOT CLEAR, BOHC currently set to: ", abar_mem->bohc);
+			}
 		}
-
 	}
-	
-	//calc cap and pi
-	uint32_t max_ports = (abar_mem->cap & 0x1F)+1;
-	
 
+	// Step 5: Enable AHCI mode, reset HBA, and re-assert AE
+	abar_mem->ghc |= (1u << 31);
+	abar_mem->ghc |= 1u;
 
+	for (int hr_loops = 0; hr_loops < 100 && (abar_mem->ghc & 0x1u) != 0; hr_loops++) {
+		timer_wait_t(MILLISEC_TO_TICKS(10));
+	}
 
+	if ((abar_mem->ghc & 0x1u) != 0) {
+		debug_print_hex("[WARNING]: HBA RESET (HR) DID NOT CLEAR, GHC currently set to: ", abar_mem->ghc);
+	}
+	abar_mem->ghc |= (1u << 31);
+
+	uint32_t cap = abar_mem->cap;
+	uint32_t cap2 = abar_mem->cap2;
+
+	// Step 6: Cache capabilities and probe implemented ports
+	max_ports = (cap & 0x1Fu) + 1u;
+	num_cmd_slots = ((cap >> 8) & 0x1Fu) + 1u;
+	implemented_ports = abar_mem->pi;
+
+	bool support_64dma = (cap & (1 << 31)) != 0;
+	bool support_ncq = (cap & (1 << 30)) !=0;
+	bool support_boh = (cap2 & 1) != 0;
+
+	probe_port(abar_mem);
 }

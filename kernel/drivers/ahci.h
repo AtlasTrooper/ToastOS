@@ -6,6 +6,8 @@
 #include "../util.h"
 #include "../mmu/heap.h"
 #include "../idt/idt.h"
+#include "timer.h"
+#include "../serial.h"
 
 #define	SATA_SIG_ATA	0x00000101	// SATA drive
 #define	SATA_SIG_ATAPI	0xEB140101	// SATAPI drive
@@ -344,5 +346,7 @@ typedef struct PACKED tagHBA_CMD_TBL{
 	HBA_PRDT_ENTRY	prdt_entry[1];	// Physical region descriptor table entries, 0 ~ 65535
 } HBA_CMD_TBL;
 #pragma endregion
+
+void probe_port(volatile HBA_MEM *abar);
 
 void init_AHCI();

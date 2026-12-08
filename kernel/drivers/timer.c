@@ -8,9 +8,6 @@
 #define PIT_CHANNEL0_PORT 0x40
 #define PIT_COMMAND_PORT  0x43
 
-static volatile uint64_t tick_count    = 0;
-static volatile uint32_t channel_0_hz  = 100;
-
 uint64_t get_tick_count(void) {
     return tick_count;
 }
