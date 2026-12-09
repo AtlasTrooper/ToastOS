@@ -83,19 +83,24 @@ void probe_port(volatile HBA_MEM *abar){
 			int dt = check_type(&abar->ports[i]);
 			switch (dt) {
 				case AHCI_DEV_SATA:
-					trace_ahci("SATA drive found at port %d\n", i);
+					//trace_ahci("SATA drive found at port %d\n", i);
+					debug_print_hex("[AHCI]:SATA drive found at port ", i);
 					break;
 				case AHCI_DEV_SATAPI:
-					trace_ahci("SATAPI drive found at port %d\n", i);
+					//trace_ahci("SATAPI drive found at port %d\n", i);
+					debug_print_hex("[AHCI]:SATAPI drive found at port ", i);
 					break;
 				case AHCI_DEV_SEMB:
-					trace_ahci("SEMB drive found at port %d\n", i);
+					//trace_ahci("SEMB drive found at port %d\n", i);
+					debug_print_hex("[AHCI]:SEMB drive found at port ", i);
 					break;
 				case AHCI_DEV_PM:
-					trace_ahci("PM drive found at port %d\n", i);
+					//trace_ahci("PM drive found at port %d\n", i);
+					debug_print_hex("[AHCI]:PM drive found at port ", i);
 					break;
 				default:
-					trace_ahci("No drive found at port %d\n", i);
+					//trace_ahci("No drive found at port %d\n", i);
+					debug_print_hex("[AHCI]:No drive found at port ", i);
 					break;
 			}
 		}
@@ -158,6 +163,7 @@ found:
 		KPANIC(NULL, "ahci: no controller or invalid BARF");
 	barf &= ~0xFu;
 	abar_phys = barf;
+	debug_print_hex("[AHCI]:Found ABAR ", abar_phys);
 
 	// Step 3: Map ABAR MMIO pages as uncacheable
 	uint64_t abar_phys_page = (uint64_t)abar_phys & ~0xFFFULL;
@@ -211,6 +217,8 @@ found:
 	}
 	abar_mem->ghc |= (1u << 31);
 
+	irq_assign_handler(2, ahci_interrupt_handler); //step 5.5: register an irq handler
+
 	uint32_t cap = abar_mem->cap;
 	uint32_t cap2 = abar_mem->cap2;
 
@@ -224,4 +232,11 @@ found:
 	bool support_boh = (cap2 & 1) != 0;
 
 	probe_port(abar_mem);
+	
+}
+
+void ahci_interrupt_handler(system_state *sys) {
+    (void)sys;
+    
+
 }

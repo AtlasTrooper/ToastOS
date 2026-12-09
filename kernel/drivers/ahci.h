@@ -350,3 +350,6 @@ typedef struct PACKED tagHBA_CMD_TBL{
 void probe_port(volatile HBA_MEM *abar);
 
 void init_AHCI();
+
+void ahci_interrupt_handler(system_state *sys);
+
