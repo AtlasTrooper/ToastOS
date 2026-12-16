@@ -270,7 +270,7 @@ found:
 
 	abar_mem->ghc |= (1u << 31);
 
-	irq_assign_handler(2, ahci_interrupt_handler); //step 5.5: register an irq handler
+	irq_assign_handler(3, ahci_interrupt_handler); //step 5.5: register an irq handler
 
 	uint32_t cap = abar_mem->cap;
 	uint32_t cap2 = abar_mem->cap2;
