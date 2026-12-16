@@ -34,6 +34,10 @@
 
 #define AHCI_MMIO_VIRT_BASE 0xFFFFA00000000000ULL
 
+#define BOUND_WAIT_STEP 10 //time between checks out of the total unit bound wait
+#define BOUND_WAIT_UNIT_TOT 50 //total wait time in ms
+#define BOUND_WAIT_DOUBLE_TOT 100
+
 #pragma endregion
 
 //AHCI HBA controller state
@@ -42,6 +46,13 @@ static uint32_t abar_phys = 0;
 static uint32_t max_ports = 0;
 static uint32_t num_cmd_slots = 0;
 static uint32_t implemented_ports = 0;
+
+typedef bool (*ahci_wait_condition)(void *ctx);
+
+typedef struct {
+	volatile uint32_t *reg;
+	uint32_t msk;
+} ahci_reg_mask_ctx_t;
 
 // Check device type
 static int check_type(volatile HBA_PORT *port){
@@ -66,6 +77,39 @@ static int check_type(volatile HBA_PORT *port){
 	default:
 		return AHCI_DEV_SATA;
 	}
+}
+
+static bool ahci_bwait(ahci_wait_condition cond, void *ctx,
+                            uint32_t step_ms, uint32_t max_steps) {
+	if (!cond)
+		return false;
+
+	if (cond(ctx))
+		return true;
+
+	uint32_t step_ticks = MILLISEC_TO_TICKS(step_ms);
+	if (step_ticks == 0)
+		step_ticks = 1;
+
+	for (uint32_t i = 0; i < max_steps; i++) {
+		timer_wait_t(step_ticks);
+		if (cond(ctx))
+			return true;
+	}
+
+	return cond(ctx);
+}
+
+// Returns true once ALL masked bits are cleared (0)
+static bool ahci_bits_cleared(void *arg) {
+	ahci_reg_mask_ctx_t *ctx = (ahci_reg_mask_ctx_t *)arg;
+	return ((*ctx->reg) & ctx->mask) == 0;
+}
+
+// Returns true once ANY masked bit is set (non-zero)
+static bool ahci_bits_set(void *arg) {
+	ahci_reg_mask_ctx_t *ctx = (ahci_reg_mask_ctx_t *)arg;
+	return ((*ctx->reg) & ctx->mask) != 0;
 }
 
 // Checks if port is present and active, and if so returns its type
@@ -108,6 +152,24 @@ void probe_port(volatile HBA_MEM *abar){
 		pi >>= 1;
 		i++;
 	}
+}
+
+void init_port(volatile HBA_MEM *abar){
+	if (!abar) return;
+		uint32_t pi = abar->pi;
+		int i = 0;
+		while (i < 32 && i < (int)max_ports)
+		{
+			if (pi & 1u)
+			{
+				
+				
+				
+			}
+
+			pi >>= 1;
+			i++;
+		}
 }
 
 static uint32_t pci_read_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
@@ -183,19 +245,12 @@ found:
 
 	// Step 4: BIOS/OS handoff (if CAP2.BOH is supported)
 	if ((abar_mem->cap2 & 0x1u) != 0) {
-		abar_mem->bohc |= 0x2u;
-		if ((abar_mem->bohc & 0x1u) == 0x1u) {
-			for (int bos_loops = 0; bos_loops < 50 && (abar_mem->bohc & 0x1u) != 0; bos_loops++) {
-				timer_wait_t(MILLISEC_TO_TICKS(10));
-			}
-
-			if ((abar_mem->bohc & 0x1u) == 0) {
-				if ((abar_mem->bohc & 0x8u) != 0) {
-					for (int bb_loops = 0; bb_loops < 50 && (abar_mem->bohc & 0x8u) != 0; bb_loops++) {
-						timer_wait_t(MILLISEC_TO_TICKS(10));
-					}
-				}
-				if ((abar_mem->bohc & 0x8u) != 0) {
+		abar_mem->bohc |= 0x2u; // Request OOS
+		if ((abar_mem->bohc & 0x1u) != 0) {
+			ahci_reg_mask_ctx_t bos_ctx = { .reg = &abar_mem->bohc, .mask = 0x1u };
+			if (ahci_wait_until(ahci_bits_cleared, &bos_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
+				ahci_reg_mask_ctx_t bb_ctx = { .reg = &abar_mem->bohc, .mask = 0x8u };
+				if (!ahci_wait_until(ahci_bits_cleared, &bb_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
 					debug_print_hex("[WARNING]: BB NOT CLEAR, BOHC currently set to: ", abar_mem->bohc);
 				}
 			} else {
@@ -208,13 +263,11 @@ found:
 	abar_mem->ghc |= (1u << 31);
 	abar_mem->ghc |= 1u;
 
-	for (int hr_loops = 0; hr_loops < 100 && (abar_mem->ghc & 0x1u) != 0; hr_loops++) {
-		timer_wait_t(MILLISEC_TO_TICKS(10));
-	}
-
-	if ((abar_mem->ghc & 0x1u) != 0) {
+	ahci_reg_mask_ctx_t hr_ctx = {.reg = &abar_mem->ghc, .msk = 0x1};
+	if(!ahci_bwait(ahci_bits_cleared, &hr_ctx, BOUND_WAIT_STEP, BOUND_WAIT_DOUBLE_TOT)) {
 		debug_print_hex("[WARNING]: HBA RESET (HR) DID NOT CLEAR, GHC currently set to: ", abar_mem->ghc);
 	}
+
 	abar_mem->ghc |= (1u << 31);
 
 	irq_assign_handler(2, ahci_interrupt_handler); //step 5.5: register an irq handler
@@ -232,7 +285,7 @@ found:
 	bool support_boh = (cap2 & 1) != 0;
 
 	probe_port(abar_mem);
-	
+	init_port(abar_mem);
 }
 
 void ahci_interrupt_handler(system_state *sys) {
