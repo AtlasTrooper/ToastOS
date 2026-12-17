@@ -54,6 +54,17 @@ typedef struct {
 	uint32_t msk;
 } ahci_reg_mask_ctx_t;
 
+typedef struct {
+	uint64_t clbf_p_addr;
+	void* clbf_v_addr;
+	uint64_t fb_p_addr;
+	void    *fb_v_addr;
+	uint64_t ct_phys[NUM_PORTS];
+	void    *ct_virt[NUM_PORTS];
+}port_state_t;
+
+static port_state_t ahci_ports[NUM_PORTS];
+
 // Check device type
 static int check_type(volatile HBA_PORT *port){
 	uint32_t ssts = port->ssts;
@@ -79,7 +90,7 @@ static int check_type(volatile HBA_PORT *port){
 	}
 }
 
-static bool ahci_bwait(ahci_wait_condition cond, void *ctx,
+static bool bwait(ahci_wait_condition cond, void *ctx,
                             uint32_t step_ms, uint32_t max_steps) {
 	if (!cond)
 		return false;
@@ -101,19 +112,19 @@ static bool ahci_bwait(ahci_wait_condition cond, void *ctx,
 }
 
 // Returns true once ALL masked bits are cleared (0)
-static bool ahci_bits_cleared(void *arg) {
+static bool bits_cleared(void *arg) {
 	ahci_reg_mask_ctx_t *ctx = (ahci_reg_mask_ctx_t *)arg;
 	return ((*ctx->reg) & ctx->mask) == 0;
 }
 
 // Returns true once ANY masked bit is set (non-zero)
-static bool ahci_bits_set(void *arg) {
+static bool bits_set(void *arg) {
 	ahci_reg_mask_ctx_t *ctx = (ahci_reg_mask_ctx_t *)arg;
 	return ((*ctx->reg) & ctx->mask) != 0;
 }
 
-// Checks if port is present and active, and if so returns its type
-void probe_port(volatile HBA_MEM *abar){
+// Checks per port if port is present and active, and if so returns its type
+static void probe_ports(volatile HBA_MEM *abar){
 	if (!abar)
 		return;
 
@@ -154,7 +165,32 @@ void probe_port(volatile HBA_MEM *abar){
 	}
 }
 
-void init_port(volatile HBA_MEM *abar){
+static bool stop_port(volatile HBA_PORT *port, int port_idx) {
+	// Clear ST (bit 0: command list processing) and FRE (bit 4: FIS receive)
+	port->cmd &= ~(HBA_PxCMD_ST | HBA_PxCMD_FRE);
+
+	// Wait for CR (bit 15) and FR (bit 14) to clear
+	ahci_reg_mask_ctx_t stop_ctx = {
+		.reg  = &port->cmd,
+		.mask = (HBA_PxCMD_CR | HBA_PxCMD_FR)
+	};
+
+	if (!bwait(bits_cleared, &stop_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
+		debug_print_hex("[WARNING]: Port CMD engine failed to stop, port ", (uint64_t)port_idx);
+		debug_print_hex("[WARNING]: PxCMD value: ", port->cmd);
+		return false;
+	}
+
+	return true;
+}
+
+//dma alloc
+static void setup_port_dma(HBA_PORT* port, int idx) {
+	port_state_t *port_dma = &ahci_ports[idx];
+	
+}
+
+static void init_ports(volatile HBA_MEM *abar){
 	if (!abar) return;
 		uint32_t pi = abar->pi;
 		int i = 0;
@@ -162,9 +198,14 @@ void init_port(volatile HBA_MEM *abar){
 		{
 			if (pi & 1u)
 			{
-				
-				
-				
+				volatile HBA_PORT* port = &abar->ports[i];
+				if(stop_port(port, i)) {
+					
+					setup_port_dma(port, i);
+					
+					port->serr = 0xFFFFFFFF;
+					port->is = 0xFFFFFFFF;
+				}
 			}
 
 			pi >>= 1;
@@ -248,9 +289,9 @@ found:
 		abar_mem->bohc |= 0x2u; // Request OOS
 		if ((abar_mem->bohc & 0x1u) != 0) {
 			ahci_reg_mask_ctx_t bos_ctx = { .reg = &abar_mem->bohc, .mask = 0x1u };
-			if (ahci_wait_until(ahci_bits_cleared, &bos_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
+			if (bwait(bits_cleared, &bos_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
 				ahci_reg_mask_ctx_t bb_ctx = { .reg = &abar_mem->bohc, .mask = 0x8u };
-				if (!ahci_wait_until(ahci_bits_cleared, &bb_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
+				if (!bwait(bits_cleared, &bb_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
 					debug_print_hex("[WARNING]: BB NOT CLEAR, BOHC currently set to: ", abar_mem->bohc);
 				}
 			} else {
@@ -264,7 +305,7 @@ found:
 	abar_mem->ghc |= 1u;
 
 	ahci_reg_mask_ctx_t hr_ctx = {.reg = &abar_mem->ghc, .msk = 0x1};
-	if(!ahci_bwait(ahci_bits_cleared, &hr_ctx, BOUND_WAIT_STEP, BOUND_WAIT_DOUBLE_TOT)) {
+	if(!bwait(bits_cleared, &hr_ctx, BOUND_WAIT_STEP, BOUND_WAIT_DOUBLE_TOT)) {
 		debug_print_hex("[WARNING]: HBA RESET (HR) DID NOT CLEAR, GHC currently set to: ", abar_mem->ghc);
 	}
 
@@ -284,8 +325,8 @@ found:
 	bool support_ncq = (cap & (1 << 30)) !=0;
 	bool support_boh = (cap2 & 1) != 0;
 
-	probe_port(abar_mem);
-	init_port(abar_mem);
+	probe_ports(abar_mem);
+	init_ports(abar_mem);
 }
 
 void ahci_interrupt_handler(system_state *sys) {
