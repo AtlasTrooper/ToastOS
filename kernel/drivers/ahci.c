@@ -55,15 +55,18 @@ typedef struct {
 } ahci_reg_mask_ctx_t;
 
 typedef struct {
-	uint64_t clbf_p_addr;
-	void* clbf_v_addr;
-	uint64_t fb_p_addr;
-	void    *fb_v_addr;
-	uint64_t ct_phys[NUM_PORTS];
-	void    *ct_virt[NUM_PORTS];
+	uint64_t clb_phys;
+	void    *clb_virt;
+	uint64_t fb_phys;
+	void    *fb_virt;
+	uint64_t ct_slab_phys;
+	void    *ct_slab_virt;
+	uint32_t ct_stride;
+	uint32_t slots;
 }port_state_t;
 
 static port_state_t ahci_ports[NUM_PORTS];
+static uint64_t ahci_dma_virt_cursor = AHCI_DMA_VIRT_BASE; //the current port we be lookin at
 
 // Check device type
 static int check_type(volatile HBA_PORT *port){
@@ -185,9 +188,13 @@ static bool stop_port(volatile HBA_PORT *port, int port_idx) {
 }
 
 //dma alloc
+static void *dma_mapper(uint64_t phys_start, uint64_t b_len) {
+
+}
+
 static void setup_port_dma(HBA_PORT* port, int idx) {
-	port_state_t *port_dma = &ahci_ports[idx];
-	
+
+
 }
 
 static void init_ports(volatile HBA_MEM *abar){
@@ -205,12 +212,27 @@ static void init_ports(volatile HBA_MEM *abar){
 					
 					port->serr = 0xFFFFFFFF;
 					port->is = 0xFFFFFFFF;
+
+					port->cmd |= HBA_PxCMD_FRE;
+
+					ahci_reg_mask_ctx_t tfd_ctx = {
+					.reg  = &port->tfd,
+					.mask = (ATA_DEV_BUSY | ATA_DEV_DRQ)
+					};
+					if (!ahci_wait_until(ahci_bits_cleared, &tfd_ctx, BOUND_WAIT_STEP, BOUND_WAIT_UNIT_TOT)) {
+						debug_print_hex("[WARNING]: TFD busy before ST on port ", (uint64_t)i);
+					}
+					
+					port->ie = HBA_PxIE_DHRE | HBA_PxIE_PSE | HBA_PxIE_DSE |
+				           HBA_PxIE_TFEE | HBA_PxIE_HFE;
 				}
 			}
 
 			pi >>= 1;
 			i++;
 		}
+
+		abar->ghc |= HBA_GHC_IE;
 }
 
 static uint32_t pci_read_32(uint8_t bus, uint8_t device, uint8_t func, uint8_t offset) {
@@ -271,7 +293,10 @@ found:
 	// Step 3: Map ABAR MMIO pages as uncacheable
 	uint64_t abar_phys_page = (uint64_t)abar_phys & ~0xFFFULL;
 	uint64_t abar_page_off  = (uint64_t)abar_phys & 0xFFFULL;
-	for (int i = 0; i < 2; i++) {
+	uint64_t abar_sp = abar_page_off + sizeof(HBA_MEM);
+	uint64_t abar_pages = (abar_sp + PAGE_SIZE -1) / PAGE_SIZE;
+
+	for (int i = 0; i < abar_pages; i++) {
 		int is_abar_reserved = vmm_map_page(
 			vmm_get_kernel_context(),
 			AHCI_MMIO_VIRT_BASE + (i * PAGE_SIZE),

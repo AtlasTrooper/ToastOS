@@ -32,9 +32,44 @@
 #define HBA_PxCMD_FR    (1u << 14)
 #define HBA_PxCMD_CR    (1u << 15)
 
-// PxIS bits
+// Per-port Interrupt Enable (PxIE) and Interrupt Status (PxIS) bit masks
+
 #define HBA_PxIS_DPS    (1u << 5)
 #define HBA_PxIS_TFES   (1u << 30)
+
+#define HBA_PxIE_DHRE (1u << 0)  // Device to Host Register FIS Interrupt Enable
+#define HBA_PxIE_PSE  (1u << 1)  // PIO Setup FIS Interrupt Enable
+#define HBA_PxIE_DSE  (1u << 2)  // DMA Setup FIS Interrupt Enable
+#define HBA_PxIE_SDBE (1u << 3)  // Set Device Bits FIS Interrupt Enable
+#define HBA_PxIE_UFE  (1u << 4)  // Unknown FIS Interrupt Enable
+#define HBA_PxIE_DPE  (1u << 5)  // Descriptor Processed Interrupt Enable
+#define HBA_PxIE_PCE  (1u << 6)  // Port Change Interrupt Enable
+#define HBA_PxIE_DMPE (1u << 7)  // Device Mechanical Presence Enable
+#define HBA_PxIE_PRCE (1u << 22) // PhyRdy Change Interrupt Enable
+#define HBA_PxIE_IPME (1u << 23) // Incorrect Port Multiplier Status Enable
+#define HBA_PxIE_OFE  (1u << 24) // Overflow Interrupt Enable
+#define HBA_PxIE_INFE (1u << 26) // Interface Non-fatal Error Enable
+#define HBA_PxIE_IFE  (1u << 27) // Interface Fatal Error Enable
+#define HBA_PxIE_HBDE (1u << 28) // Host Bus Data Error Enable
+#define HBA_PxIE_HBFE (1u << 29) // Host Bus Fatal Error Enable
+#define HBA_PxIE_CPDE (1u << 31) // Cold Presence Detect Enable
+
+// Alias matching the HFE shorthand used earlier (AHCI 1.3.1 names it Host Bus Fatal Error)
+#define HBA_PxIE_HFE  HBA_PxIE_HBFE
+
+// Global HBA Control (GHC) / Interrupt Status bits
+#define HBA_GHC_IE          (1u << 1)  // Global Interrupt Enable
+#define HBA_GHC_HR          (1u << 0)  // HBA Reset
+
+// ATA commands
+#define ATA_CMD_IDENTIFY    0xEC       // Identify Device (PIO/DMA data-in)
+
+// Optional PxIS / TFD companions matching your existing naming style
+#define HBA_PxIS_DHRS       (1u << 0)  // Device-to-Host Register FIS Interrupt Status
+#define HBA_PxIS_PSS        (1u << 1)  // PIO Setup FIS Interrupt Status
+#define HBA_PxIS_DSS        (1u << 2)  // DMA Setup FIS Interrupt Status
+#define HBA_PxIS_HBFS       (1u << 29) // Host Bus Fatal Error Status
+#define ATA_DEV_ERR         0x01       // Task File Error bit
 
 // ATA commands
 #define ATA_CMD_READ_DMA_EX 0x25
