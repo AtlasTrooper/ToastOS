@@ -204,14 +204,14 @@ static int ATA_identify(int idx, uint16_t *out) {
 	volatile HBA_PORT *port = &abar_mem->ports[idx];
 	port_state_t *state = &ahci_ports[idx];
 	if (!state->clb_virt || !state->ct_slab_virt)
-		return -1;
+		return -1; //non existant
 
 	if ((port->ci & 1u) != 0 || (port->tfd & (ATA_DEV_BUSY | ATA_DEV_DRQ)) != 0)
-		return -2;
+		return -2; //busy
 
 	uint64_t buf_phys = pmm_alloc();
 	if (!buf_phys)
-		return -3;
+		return -3; //OOM
 
 	uint16_t *buf_virt = (uint16_t *)dma_mapper(buf_phys, 512);
 	memset(buf_virt, 0, PAGE_SIZE);
