@@ -21,6 +21,8 @@
 #define BOUND_WAIT_STEP         10      // ms per poll step
 #define BOUND_WAIT_UNIT_TOT     50      // max steps for standard waits
 #define BOUND_WAIT_DOUBLE_TOT   100     // max steps for HBA reset
+#define IDENTIFY_WAIT_STEP_MS   1u      // 1 ms polling step for IDENTIFY
+#define IDENTIFY_WAIT_STEPS     2000u   // ~2s max wait for IDENTIFY
 
 #define AHCI_PX_IS_ERR (HBA_PxIS_TFES | HBA_PxIS_HBFS | (1u << 28) | (1u << 27))
 
@@ -38,6 +40,14 @@ typedef struct {
 	volatile uint32_t *reg;
 	uint32_t mask;
 } ahci_reg_mask_ctx_t;
+
+typedef struct {
+	volatile uint32_t *done;
+	volatile uint32_t *err;
+	volatile uint32_t *ci;
+	volatile uint32_t *completed_mask;
+	uint32_t slot_mask;
+} ahci_cmd_wait_ctx_t;
 
 typedef struct {
 	uint64_t clb_phys;
@@ -111,6 +121,17 @@ static bool bits_cleared(void *arg) {
 	return ((*ctx->reg) & ctx->mask) == 0;
 }
 
+static bool cmd_slot_finished(void *arg) {
+	ahci_cmd_wait_ctx_t *ctx = (ahci_cmd_wait_ctx_t *)arg;
+	if (*ctx->err != 0)
+		return true;
+	if ((*ctx->completed_mask & ctx->slot_mask) != 0)
+		return true;
+	if ((*ctx->ci & ctx->slot_mask) == 0)
+		return true;
+	return *ctx->done != 0;
+}
+
 static bool stop_port(volatile HBA_PORT *port, int port_idx) {
 	port->cmd &= ~(HBA_PxCMD_ST | HBA_PxCMD_FRE);
 
@@ -157,7 +178,8 @@ static void map_dma_region(uint64_t bytes, uint64_t *out_phys, void **out_virt, 
 		KPANIC(NULL, err_msg);
 
 	void *virt = dma_mapper(phys, bytes);
-	memset(virt, 0, PAGE_SIZE);
+	uint64_t zero_len = (bytes > PAGE_SIZE) ? PAGE_SIZE : bytes;
+	memset(virt, 0, zero_len);
 
 	*out_phys = phys;
 	*out_virt = virt;
@@ -207,14 +229,14 @@ static int ATA_identify(int idx, uint16_t *out) {
 	volatile HBA_PORT *port = &abar_mem->ports[idx];
 	port_state_t *state = &ahci_ports[idx];
 	if (!state->clb_virt || !state->ct_slab_virt)
-		return -1; //non existant
+		return -1; // non-existent
 
 	if ((port->ci & 1u) != 0 || (port->tfd & (ATA_DEV_BUSY | ATA_DEV_DRQ)) != 0)
-		return -2; //busy
+		return -2; // busy
 
 	uint64_t buf_phys = pmm_alloc();
 	if (!buf_phys)
-		return -3; //OOM
+		return -3; // OOM
 
 	uint16_t *buf_virt = (uint16_t *)dma_mapper(buf_phys, 512);
 	memset(buf_virt, 0, PAGE_SIZE);
@@ -243,21 +265,30 @@ static int ATA_identify(int idx, uint16_t *out) {
 	hdr->ctba  = (uint32_t)(state->ct_slab_phys & 0xFFFFFFFFULL);
 	hdr->ctbau = (uint32_t)(state->ct_slab_phys >> 32);
 
-	state->irq_done = 0;
-	state->irq_err  = 0;
-	state->irq_tfd  = 0;
+	const uint32_t slot = 0;
+	const uint32_t mask = (1u << slot);
+
+	state->pending_mask   |= mask;
+	state->completed_mask &= ~mask;
+	state->irq_done        = 0;
+	state->irq_err         = 0;
+	state->irq_tfd         = 0;
 
 	port->serr = port->serr;
 	port->is   = port->is;
-	__asm__ volatile("" ::: "memory");
-	port->ci = 1u;
+	__asm__ volatile("" ::: "memory"); // prevent compiler reordering across doorbell
+	port->ci = mask;
 
-	uint32_t spins = 10000000u;
-	while (!state->irq_done && (port->ci & 1u) != 0) {
-		if (--spins == 0)
-			return -4;
-		__asm__ volatile("pause" ::: "memory");
-	}
+	ahci_cmd_wait_ctx_t wait_ctx = {
+		.done           = &state->irq_done,
+		.err            = &state->irq_err,
+		.ci             = &port->ci,
+		.completed_mask = &state->completed_mask,
+		.slot_mask      = mask,
+	};
+
+	if (!bwait(cmd_slot_finished, &wait_ctx, IDENTIFY_WAIT_STEP_MS, IDENTIFY_WAIT_STEPS))
+		return -4;
 
 	if (state->irq_err != 0 || (port->tfd & ATA_DEV_ERR) != 0)
 		return -5;
@@ -312,69 +343,72 @@ static void init_ports(volatile HBA_MEM *abar) {
 	abar->ghc |= HBA_GHC_IE;
 }
 
+static uint32_t pci_addr(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
+	return (1u << 31) | ((uint32_t)bus << 16) |
+	       ((uint32_t)dev << 11) | ((uint32_t)func << 8) |
+	       (offset & 0xFCu);
+}
+
 static uint32_t pci_read_32(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset) {
-	uint32_t addr = (1u << 31) | ((uint32_t)bus << 16) |
-	                ((uint32_t)dev << 11) | ((uint32_t)func << 8) |
-	                (offset & 0xFCu);
-	outl(PCI_ADDR, addr);
+	outl(PCI_ADDR, pci_addr(bus, dev, func, offset));
 	return inl(PCI_DATA);
 }
 
 static void pci_write_32(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset, uint32_t val) {
-	uint32_t addr = (1u << 31) | ((uint32_t)bus << 16) |
-	                ((uint32_t)dev << 11) | ((uint32_t)func << 8) |
-	                (offset & 0xFCu);
-	outl(PCI_ADDR, addr);
+	outl(PCI_ADDR, pci_addr(bus, dev, func, offset));
 	outl(PCI_DATA, val);
 }
 
-void ahci_irq_handler(system_state *sys){
-	void(sys);
+void ahci_irq_handler(system_state *sys) {
+	(void)sys;
 
-	if(!abar) return;
-	uint32_t hba_is = abar->is;
-	if(hba_is == 0) return; //no interrupts for abar
+	if (!abar_mem)
+		return;
 
-	uint32_t serv = 0; //serviced interrupts
+	uint32_t hba_is = abar_mem->is;
+	if (hba_is == 0)
+		return;
 
-	for(int p = 0; i < NUM_PORTS; p++) {
+	uint32_t serv = 0;
 
-		if(!(hba_is & (1<<p))) continue;
+	for (int p = 0; p < NUM_PORTS && p < (int)max_ports; p++) {
+		if ((hba_is & (1u << p)) == 0)
+			continue;
 
-		HBA_PORT* port = &abar->ports[p];
-		port_state_t* state = &ahci_ports[p];
+		volatile HBA_PORT *port = &abar_mem->ports[p];
+		port_state_t *state = &ahci_ports[p];
 
 		uint32_t px_is = port->is;
 		uint32_t serr  = port->serr;
-		uint32_t ci = port->ci;
+		uint32_t ci    = port->ci;
 
-		if(serr != 0) {
+		if (serr != 0)
 			port->serr = serr;
-		}
 
-		if(px_is & AHCI_PX_IS_ERR) {
+		if (px_is & AHCI_PX_IS_ERR) {
 			state->irq_err |= px_is;
 			state->irq_tfd = port->tfd;
-			state->completed_mask |= state->pending_task;
+			state->completed_mask |= state->pending_mask;
 			state->pending_mask = 0;
 			state->irq_done = 1;
 		} else {
 			uint32_t comp = state->pending_mask & ~ci;
-			if(comp !=0) {
+			if (comp != 0) {
 				state->completed_mask |= comp;
 				state->pending_mask &= ~comp;
 			}
 
-			if(state->pending_mask == 0 && 
-				(px_is & (HBA_PxIS_DHRS | HBA_PxIS_DPS))) {
-					state->irq_done = 1;
+			if (state->pending_mask == 0 &&
+			    (px_is & (HBA_PxIS_DHRS | HBA_PxIS_DPS))) {
+				state->irq_done = 1;
 			}
 		}
 
 		port->is = px_is;
-		serv |= (1 << p);
+		serv |= (1u << p);
 	}
-	abar_is = serv;
+
+	abar_mem->is = serv;
 }
 
 void init_AHCI(void) {
