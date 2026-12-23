@@ -5,3 +5,5 @@
 #define PACKED __attribute__((packed))
 #define CEIL(data, cap) ((data + (cap-1)) & ~(cap-1))
 #define FLOOR(x, a) ((x) & ~((a) - 1))
+#define CLAMP(val, lo, hi) \
+	((val) < (lo) ? (lo) : ((val) > (hi) ? (hi) : (val)))
