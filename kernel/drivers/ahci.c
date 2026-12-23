@@ -72,6 +72,18 @@ static int check_type(volatile HBA_PORT *port) {
 	}
 }
 
+static void log_port_device(int port_idx, int dev_type) {
+	const char *msg = "[AHCI]:No drive found at port ";
+	switch (dev_type) {
+	case AHCI_DEV_SATA:   msg = "[AHCI]:SATA drive found at port ";   break;
+	case AHCI_DEV_SATAPI: msg = "[AHCI]:SATAPI drive found at port "; break;
+	case AHCI_DEV_SEMB:   msg = "[AHCI]:SEMB drive found at port ";   break;
+	case AHCI_DEV_PM:     msg = "[AHCI]:PM drive found at port ";     break;
+	default: break;
+	}
+	debug_print_hex(msg, (uint64_t)port_idx);
+}
+
 static bool bwait(ahci_wait_condition cond, void *ctx,
                   uint32_t step_ms, uint32_t max_steps) {
 	if (!cond)
@@ -94,27 +106,6 @@ static bool bwait(ahci_wait_condition cond, void *ctx,
 static bool bits_cleared(void *arg) {
 	ahci_reg_mask_ctx_t *ctx = (ahci_reg_mask_ctx_t *)arg;
 	return ((*ctx->reg) & ctx->mask) == 0;
-}
-
-static void probe_ports(volatile HBA_MEM *abar) {
-	if (!abar)
-		return;
-
-	uint32_t pi = abar->pi;
-	for (int i = 0; i < NUM_PORTS && i < (int)max_ports; i++, pi >>= 1) {
-		if (!(pi & 1u))
-			continue;
-
-		const char *msg = "[AHCI]:No drive found at port ";
-		switch (check_type(&abar->ports[i])) {
-		case AHCI_DEV_SATA:   msg = "[AHCI]:SATA drive found at port ";   break;
-		case AHCI_DEV_SATAPI: msg = "[AHCI]:SATAPI drive found at port "; break;
-		case AHCI_DEV_SEMB:   msg = "[AHCI]:SEMB drive found at port ";   break;
-		case AHCI_DEV_PM:     msg = "[AHCI]:PM drive found at port ";     break;
-		default: break;
-		}
-		debug_print_hex(msg, (uint64_t)i);
-	}
 }
 
 static bool stop_port(volatile HBA_PORT *port, int port_idx) {
@@ -284,6 +275,9 @@ static void init_ports(volatile HBA_MEM *abar) {
 			continue;
 
 		volatile HBA_PORT *port = &abar->ports[i];
+		int dev_type = check_type(port);
+		log_port_device(i, dev_type);
+
 		if (!stop_port(port, i))
 			continue;
 
@@ -304,7 +298,7 @@ static void init_ports(volatile HBA_MEM *abar) {
 		           HBA_PxIE_DPE | HBA_PxIS_TFES | HBA_PxIE_HBFE;
 		port->cmd |= HBA_PxCMD_ST;
 
-		if (check_type(port) == AHCI_DEV_SATA) {
+		if (dev_type == AHCI_DEV_SATA) {
 			uint16_t identify_data[256];
 			int rc = ATA_identify(i, identify_data);
 			if (rc != 0)
@@ -406,6 +400,5 @@ found:
 	max_ports = (cap & 0x1Fu) + 1u;
 	num_cmd_slots = ((cap >> 8) & 0x1Fu) + 1u;
 
-	probe_ports(abar_mem);
 	init_ports(abar_mem);
 }
