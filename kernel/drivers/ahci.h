@@ -63,6 +63,7 @@
 
 // ATA commands
 #define ATA_CMD_IDENTIFY    0xEC       // Identify Device (PIO/DMA data-in)
+#define ATA_CMD_READ_DMA_EX 0x25
 
 // Optional PxIS / TFD companions matching your existing naming style
 #define HBA_PxIS_DHRS       (1u << 0)  // Device-to-Host Register FIS Interrupt Status
@@ -70,9 +71,6 @@
 #define HBA_PxIS_DSS        (1u << 2)  // DMA Setup FIS Interrupt Status
 #define HBA_PxIS_HBFS       (1u << 29) // Host Bus Fatal Error Status
 #define ATA_DEV_ERR         0x01       // Task File Error bit
-
-// ATA commands
-#define ATA_CMD_READ_DMA_EX 0x25
 
 typedef enum{
 	FIS_TYPE_REG_H2D	= 0x27,	// Register FIS - host to device
@@ -383,5 +381,5 @@ typedef struct PACKED tagHBA_CMD_TBL{
 #pragma endregion
 
 void init_AHCI();
-void ahci_interrupt_handler(system_state *sys);
+void ahci_irq_handler(system_state *sys);
 
