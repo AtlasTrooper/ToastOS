@@ -48,6 +48,9 @@ typedef struct {
 	void    *ct_slab_virt;
 	uint32_t ct_stride;
 	uint32_t slots;
+
+	uint32_t pending_mask;
+	volatile uint32_t completed_mask;
 	volatile uint32_t irq_done;
 	volatile uint32_t irq_err;
 	volatile uint32_t irq_tfd;
@@ -323,6 +326,55 @@ static void pci_write_32(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset,
 	                (offset & 0xFCu);
 	outl(PCI_ADDR, addr);
 	outl(PCI_DATA, val);
+}
+
+void ahci_irq_handler(system_state *sys){
+	void(sys);
+
+	if(!abar) return;
+	uint32_t hba_is = abar->is;
+	if(hba_is == 0) return; //no interrupts for abar
+
+	uint32_t serv = 0; //serviced interrupts
+
+	for(int p = 0; i < NUM_PORTS; p++) {
+
+		if(!(hba_is & (1<<p))) continue;
+
+		HBA_PORT* port = &abar->ports[p];
+		port_state_t* state = &ahci_ports[p];
+
+		uint32_t px_is = port->is;
+		uint32_t serr  = port->serr;
+		uint32_t ci = port->ci;
+
+		if(serr != 0) {
+			port->serr = serr;
+		}
+
+		if(px_is & AHCI_PX_IS_ERR) {
+			state->irq_err |= px_is;
+			state->irq_tfd = port->tfd;
+			state->completed_mask |= state->pending_task;
+			state->pending_mask = 0;
+			state->irq_done = 1;
+		} else {
+			uint32_t comp = state->pending_mask & ~ci;
+			if(comp !=0) {
+				state->completed_mask |= comp;
+				state->pending_mask &= ~comp;
+			}
+
+			if(state->pending_mask == 0 && 
+				(px_is & (HBA_PxIS_DHRS | HBA_PxIS_DPS))) {
+					state->irq_done = 1;
+			}
+		}
+
+		port->is = px_is;
+		serv |= (1 << p);
+	}
+	abar_is = serv;
 }
 
 void init_AHCI(void) {
