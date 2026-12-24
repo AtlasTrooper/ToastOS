@@ -6,6 +6,7 @@
 
 #define PCI_ADDR 0xCF8
 #define PCI_DATA 0xCFC
+#define PCI_IRQ 0x3C
 
 #define PCI_REG_BAR5            0x24    // ABAR
 
@@ -174,8 +175,7 @@ static void *dma_mapper(uint64_t phys_start, uint64_t b_len) {
 
 static void map_dma_region(uint64_t bytes, uint64_t *out_phys, void **out_virt, const char *err_msg) {
 	uint64_t phys = pmm_alloc();
-	if (!phys)
-		KPANIC(NULL, err_msg);
+	if (!phys) KPANIC(NULL, "%s", err_msg);
 
 	void *virt = dma_mapper(phys, bytes);
 	uint64_t zero_len = (bytes > PAGE_SIZE) ? PAGE_SIZE : bytes;
@@ -413,6 +413,8 @@ void ahci_irq_handler(system_state *sys) {
 
 void init_AHCI(void) {
 	uint32_t barf = 0;
+	uint8_t ahci_irq_line = 0xFF;
+	bool ahci_irq_valid = false;
 
 	for (int bus = 0; bus < 256; bus++) {
 		for (int dev = 0; dev < 32; dev++) {
@@ -426,6 +428,14 @@ void init_AHCI(void) {
 				    ((cls >> 16) & 0xFFu) == PCI_SUBCLASS_SATA &&
 				    ((cls >> 8) & 0xFFu) == PCI_PROGIF_AHCI) {
 					barf = pci_read_32((uint8_t)bus, (uint8_t)dev, (uint8_t)func, PCI_REG_BAR5);
+
+					uint32_t irq_cfg = pci_read_32((uint8_t)bus, (uint8_t)dev, (uint8_t)func, PCI_IRQ);
+					uint8_t irq_line = (uint8_t)(irq_cfg & 0xFFu);
+					if (irq_line < 16u) {
+						ahci_irq_line = irq_line;
+						ahci_irq_valid = true;
+					}
+
 					uint32_t cmd = (pci_read_32((uint8_t)bus, (uint8_t)dev, (uint8_t)func, 0x04) | 0x0006u) & ~0x0400u;
 					pci_write_32((uint8_t)bus, (uint8_t)dev, (uint8_t)func, 0x04, cmd);
 					goto found;
@@ -485,6 +495,13 @@ found:
 	uint32_t cap = abar_mem->cap;
 	max_ports = (cap & 0x1Fu) + 1u;
 	num_cmd_slots = ((cap >> 8) & 0x1Fu) + 1u;
+
+	if (ahci_irq_valid) {
+		irq_assign_handler((int)ahci_irq_line, ahci_irq_handler);
+		debug_print_hex("[AHCI]:Registered IRQ handler on line ", ahci_irq_line);
+	} else {
+		debug_print("[AHCI]:Warning - invalid PCI IRQ line, falling back to polling\n");
+	}
 
 	init_ports(abar_mem);
 }
