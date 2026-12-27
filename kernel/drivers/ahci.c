@@ -3,6 +3,7 @@
 #pragma region PCI_DEFS
 
 #define NUM_PORTS 32
+#define NUM_TABLES 32
 
 #define PCI_ADDR 0xCF8
 #define PCI_DATA 0xCFC
@@ -24,6 +25,17 @@
 #define BOUND_WAIT_DOUBLE_TOT   100     // max steps for HBA reset
 #define IDENTIFY_WAIT_STEP_MS   1u      // 1 ms polling step for IDENTIFY
 #define IDENTIFY_WAIT_STEPS     2000u   // ~2s max wait for IDENTIFY
+#define LBA48_MAX 0x0000FFFFFFFFFFFFULL //max drive size supported by lba48 addressing
+
+#define AHCI_SECTOR_SIZE     512u
+#define AHCI_PRDT_MAX_BYTES  (4u * 1024u * 1024u)
+#define AHCI_MAX_PRDT_ENTRIES 24u // depends on HBA_CMD_TBL.prdt_entry array size
+
+#define ATA_CMD_READ_DMA_EX  0x25u
+#define ATA_CMD_WRITE_DMA_EX 0x35u
+
+#define RW_WAIT_STEP_MS      1u
+#define RW_WAIT_STEPS        5000u
 
 #define AHCI_PX_IS_ERR (HBA_PxIS_TFES | HBA_PxIS_HBFS | (1u << 28) | (1u << 27))
 
@@ -51,12 +63,12 @@ typedef struct {
 } ahci_cmd_wait_ctx_t;
 
 typedef struct {
-	uint64_t clb_phys;
+	uint64_t clb_phys; //command list base
 	void    *clb_virt;
-	uint64_t fb_phys;
+	uint64_t fb_phys; //fis base
 	void    *fb_virt;
-	uint64_t ct_slab_phys;
-	void    *ct_slab_virt;
+	uint64_t ct_phys[NUM_TABLES]; //command table base
+	void    *ct_virt[NUM_TABLES];
 	uint32_t ct_stride;
 	uint32_t slots;
 
@@ -213,8 +225,8 @@ static void setup_port_dma(volatile HBA_PORT *port, int idx) {
 		               "ahci: failed to allocate command table frame");
 
 		if (s == 0) {
-			state->ct_slab_phys = ct_phys;
-			state->ct_slab_virt = ct_virt;
+			state->ct_phys[s] = ct_phys;
+			state->ct_virt[s] = ct_virt;
 		}
 
 		cmd_list[s].ctba  = (uint32_t)(ct_phys & 0xFFFFFFFFULL);
@@ -228,7 +240,7 @@ static int ATA_identify(int idx, uint16_t *out) {
 
 	volatile HBA_PORT *port = &abar_mem->ports[idx];
 	port_state_t *state = &ahci_ports[idx];
-	if (!state->clb_virt || !state->ct_slab_virt)
+	if (!state->clb_virt || !state->ct_virt[0])
 		return -1; // non-existent
 
 	if ((port->ci & 1u) != 0 || (port->tfd & (ATA_DEV_BUSY | ATA_DEV_DRQ)) != 0)
@@ -241,7 +253,7 @@ static int ATA_identify(int idx, uint16_t *out) {
 	uint16_t *buf_virt = (uint16_t *)dma_mapper(buf_phys, 512);
 	memset(buf_virt, 0, PAGE_SIZE);
 
-	HBA_CMD_TBL *tbl = (HBA_CMD_TBL *)state->ct_slab_virt;
+	HBA_CMD_TBL *tbl = (HBA_CMD_TBL *)state->ct_virt[0];
 	memset(tbl, 0, sizeof(HBA_CMD_TBL));
 
 	FIS_REG_H2D *cfis = (FIS_REG_H2D *)tbl->cfis;
@@ -262,8 +274,8 @@ static int ATA_identify(int idx, uint16_t *out) {
 	hdr->cfl   = sizeof(FIS_REG_H2D) / sizeof(uint32_t);
 	hdr->w     = 0; // Device-to-host read
 	hdr->prdtl = 1;
-	hdr->ctba  = (uint32_t)(state->ct_slab_phys & 0xFFFFFFFFULL);
-	hdr->ctbau = (uint32_t)(state->ct_slab_phys >> 32);
+	hdr->ctba  = (uint32_t)(state->ct_phys[0] & 0xFFFFFFFFULL);
+	hdr->ctbau = (uint32_t)(state->ct_phys[0] >> 32);
 
 	const uint32_t slot = 0;
 	const uint32_t mask = (1u << slot);
@@ -276,7 +288,7 @@ static int ATA_identify(int idx, uint16_t *out) {
 
 	port->serr = port->serr;
 	port->is   = port->is;
-	__asm__ volatile("" ::: "memory"); // prevent compiler reordering across doorbell
+	__asm__ volatile("" ::: "memory"); // prevent compiler reordering
 	port->ci = mask;
 
 	ahci_cmd_wait_ctx_t wait_ctx = {
@@ -359,6 +371,18 @@ static void pci_write_32(uint8_t bus, uint8_t dev, uint8_t func, uint8_t offset,
 	outl(PCI_DATA, val);
 }
 
+static int ahci_alloc_slot(volatile HBA_PORT* port, const port_state_t *state) {
+	uint32_t busy = port->ci | port->sact | state->pending_mask;
+	uint32_t lim = (state->slots < 32u) ? state->slots : 32u;
+
+	for(uint32_t s = 0; s < lim; s++) {
+		if((busy & (1u << s)) == 0) {
+			return (int)s;
+		}
+	}
+	return -1;
+}
+
 void ahci_irq_handler(system_state *sys) {
 	(void)sys;
 
@@ -409,6 +433,57 @@ void ahci_irq_handler(system_state *sys) {
 	}
 
 	abar_mem->is = serv;
+}
+
+static int ahci_rw_sectors(int pidx, uint64_t lba,
+	 uint32_t count, uint64_t buf_phys, bool w) {
+
+	//step 1, bounds and zeroing the cmd slot
+	if(lba > LBA48_MAX ||
+		 count == 0 || pidx < 0 ||
+		  pidx >= NUM_PORTS || count > 0xFFFFu) return -1; //not found
+
+
+	volatile HBA_PORT* port = &abar_mem->ports[pidx];
+	port_state_t* state = &ahci_ports[pidx];
+
+	if(!port || !state->clb_virt ) return -1;
+
+	int slot = ahci_alloc_slot(port, state);
+
+	if(slot < 0) return -2; //OOS out of slots
+	
+	//step 2, setup prdt
+
+	uint64_t ttbc = (uint64_t)count * AHCI_SECTOR_SIZE; //not to be confused with to be continued :p
+	uint32_t prdt_count = (uint32_t)((ttbc+AHCI_PRDT_MAX_BYTES-1ULL)/AHCI_PRDT_MAX_BYTES);
+	
+	if(prdt_count == 0 || prdt_count > AHCI_MAX_PRDT_ENTRIES) return -1; //not enough entries for the transfer
+
+	HBA_CMD_TBL *cmdtbl = (HBA_CMD_TBL*)state->ct_virt[slot];
+	memset(cmdtbl, 0, sizeof(HBA_CMD_TBL));
+
+	uint64_t remaining_dt_bc = ttbc;
+	uint64_t cur_phys = buf_phys;
+	
+	for(int r = 0; r < prdt_count; r++) {
+		uint64_t chunk = MIN(remaining_dt_bc, 0x400000);
+
+		HBA_PRDT_ENTRY *prdt = &cmdtbl->prdt_entry[r];
+		prdt->dba = (cur_phys & 0xFFFFFFFFULL);
+		prdt->dbau = (cur_phys >> 32);
+		prdt->dbc = chunk-1u;
+		prdt->i = r == prdt_count-1 ? 1 : 0; 
+
+		cur_phys += chunk;
+		remaining_dt_bc -= chunk; 
+	}
+
+	//setup FIS
+
+
+
+
 }
 
 void init_AHCI(void) {
@@ -504,4 +579,12 @@ found:
 	}
 
 	init_ports(abar_mem);
+}
+
+int ahci_read_sectors(int port_idx, uint64_t lba, uint32_t count, uint64_t buf_phys) {
+	return ahci_rw_sectors(port_idx, lba, count, buf_phys, false);
+}
+
+int ahci_write_sectors(int port_idx, uint64_t lba, uint32_t count, uint64_t buf_phys) {
+	return ahci_rw_sectors(port_idx, lba, count, buf_phys, true);
 }

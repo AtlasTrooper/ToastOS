@@ -382,4 +382,5 @@ typedef struct PACKED tagHBA_CMD_TBL{
 
 void init_AHCI();
 void ahci_irq_handler(system_state *sys);
-
+int ahci_read_sectors(int port_idx, uint64_t lba, uint32_t count, uint64_t buf_phys);
+int ahci_write_sectors(int port_idx, uint64_t lba, uint32_t count, uint64_t buf_phys);

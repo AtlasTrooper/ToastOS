@@ -7,3 +7,5 @@
 #define FLOOR(x, a) ((x) & ~((a) - 1))
 #define CLAMP(val, lo, hi) \
 	((val) < (lo) ? (lo) : ((val) > (hi) ? (hi) : (val)))
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
