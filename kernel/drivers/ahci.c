@@ -26,13 +26,18 @@
 #define IDENTIFY_WAIT_STEP_MS   1u      // 1 ms polling step for IDENTIFY
 #define IDENTIFY_WAIT_STEPS     2000u   // ~2s max wait for IDENTIFY
 #define LBA48_MAX 0x0000FFFFFFFFFFFFULL //max drive size supported by lba48 addressing
+#define LBA_MODE (1u<<6)
 
-#define AHCI_SECTOR_SIZE     512u
-#define AHCI_PRDT_MAX_BYTES  (4u * 1024u * 1024u)
-#define AHCI_MAX_PRDT_ENTRIES 24u // depends on HBA_CMD_TBL.prdt_entry array size
+#define AHCI_SECTOR_SIZE       512u
+#define AHCI_PRDT_MAX_BYTES    (4u * 1024u * 1024u) /* 4 MiB: 22-bit DBC stores byte_count - 1 */
+#define AHCI_CMD_TBL_SIZE      4096u               /* matches PAGE_SIZE allocation in setup_port_dma */
+#define AHCI_CMD_TBL_HDR_SIZE  0x80u               /* cfis[64] + acmd[16] + rsv[48] */
+#define AHCI_MAX_PRDT_ENTRIES  ((AHCI_CMD_TBL_SIZE - AHCI_CMD_TBL_HDR_SIZE) / sizeof(HBA_PRDT_ENTRY))
 
+//sector rw commands
 #define ATA_CMD_READ_DMA_EX  0x25u
 #define ATA_CMD_WRITE_DMA_EX 0x35u
+#define ATA_CMD_FLUSH_CACHE_EX 0xEAu
 
 #define RW_WAIT_STEP_MS      1u
 #define RW_WAIT_STEPS        5000u
@@ -461,6 +466,8 @@ static int ahci_rw_sectors(int pidx, uint64_t lba,
 	if(prdt_count == 0 || prdt_count > AHCI_MAX_PRDT_ENTRIES) return -1; //not enough entries for the transfer
 
 	HBA_CMD_TBL *cmdtbl = (HBA_CMD_TBL*)state->ct_virt[slot];
+	if(!cmdtbl) return -1;
+
 	memset(cmdtbl, 0, sizeof(HBA_CMD_TBL));
 
 	uint64_t remaining_dt_bc = ttbc;
@@ -480,9 +487,30 @@ static int ahci_rw_sectors(int pidx, uint64_t lba,
 	}
 
 	//setup FIS
+	FIS_REG_H2D *fis = (FIS_REG_H2D*)cmdtbl->cfis;
+	fis->fis_type = FIS_TYPE_REG_H2D;
+	fis->pmport = 0;
+	fis->c = 1;
+	fis->device = LBA_MODE;
+	fis->command = w ? ATA_CMD_WRITE_DMA_EX : ATA_CMD_READ_DMA_EX;
+	fis->lba0 = (uint8_t)(lba & 0xFFu);
+	fis->lba1 = (uint8_t)((lba >> 8) & 0xFFu);
+	fis->lba2 = (uint8_t)((lba >> 16) & 0xFFu);
+	fis->lba3 = (uint8_t)((lba >> 24) & 0xFFu);
+	fis->lba4 = (uint8_t)((lba >> 32) & 0xFFu);
+	fis->lba5 = (uint8_t)((lba >> 40) & 0xFFu);
 
+	fis->countl = (uint8_t)(count&0xFFu);
+	fis->counth = (uint8_t)(count >> 8);
 
-
+	HBA_CMD_HEADER *head = &((HBA_CMD_HEADER*)state->clb_virt)[slot];
+	memset(head, 0, sizeof(*head));
+	head->cfl = sizeof(FIS_REG_H2D)/sizeof(uint32_t);
+	head->w = w ? 1 : 0;
+	head->prdtl = (uint16_t)prdt_count;
+	head->prdbc = 0;
+	head->ctba = (uint32_t)((state->ct_phys[slot]) & 0xFFFFFFFFULL);
+	head->ctbau = (uint32_t)(state->ct_phys[slot]>>32);
 
 }
 
