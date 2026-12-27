@@ -512,6 +512,36 @@ static int ahci_rw_sectors(int pidx, uint64_t lba,
 	head->ctba = (uint32_t)((state->ct_phys[slot]) & 0xFFFFFFFFULL);
 	head->ctbau = (uint32_t)(state->ct_phys[slot]>>32);
 
+	//bound and serr/is
+	const uint32_t mask = (1u << slot);
+
+	state->pending_mask   |= mask;
+	state->completed_mask &= ~mask;
+	state->irq_done        = 0;
+	state->irq_err         = 0;
+	state->irq_tfd         = 0;
+
+	port->serr = port->serr;
+	port->is   = port->is;
+	__asm__ volatile("" ::: "memory"); // prevent compiler reordering
+	port->ci = mask;
+
+	ahci_cmd_wait_ctx_t wait_ctx = {
+		.done           = &state->irq_done,
+		.err            = &state->irq_err,
+		.ci             = &port->ci,
+		.completed_mask = &state->completed_mask,
+		.slot_mask      = mask,
+	};
+
+	if (!bwait(cmd_slot_finished, &wait_ctx, RW_WAIT_STEP_MS, RW_WAIT_STEPS))
+		return -4;
+
+	if (state->irq_err != 0 || (port->tfd & ATA_DEV_ERR) != 0)
+		return -5;
+
+	return 0;
+
 }
 
 void init_AHCI(void) {
