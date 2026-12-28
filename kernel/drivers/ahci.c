@@ -720,7 +720,7 @@ found:
 
 	init_ports(abar_mem);
 
-	sector_hex_debug_print(0, 2048);
+	//sector_hex_debug_print(0, 2048);
 }
 
 /* Public read wrapper around ahci_rw_sectors(). */

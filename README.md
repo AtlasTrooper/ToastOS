@@ -95,6 +95,9 @@ create user tasks. To run them we added a simple stub to gaslight the system int
 ### First successfull hardware test!
 ![First bare-metal test on my old Dell inspiron](docs/screenshots/baremetal1.jpeg)
 
+### AHCI driver first successfull test!
+![Read->Write->Readback to an ssd on qemu](docs/screenshots/ahciTest.jpeg)
+
 ## Resources & References
 
 ### Official Documentation
