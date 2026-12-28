@@ -44,6 +44,7 @@ KERNEL_ELF = $(BUILD)/kernel.elf
 ISO        = $(BUILD)/toast.iso
 SSD_IMG    = $(BUILD)/ssd.img
 SSD_SIZE_M ?= 64
+LOG_FILE   ?= $(BUILD)/qemu.log
 
 # ========================
 # Source discovery
@@ -155,6 +156,11 @@ run: $(ISO) $(SSD_IMG)
 .PHONY: qemu-debug
 qemu-debug: $(ISO) $(SSD_IMG)
 	$(QEMU) -cdrom $(ISO) $(QEMU_BASE_FLAGS) $(QEMU_SSD_FLAGS) -d int -no-reboot -no-shutdown
+
+.PHONY: run-log
+run-log: $(ISO) $(SSD_IMG)
+	@mkdir -p $(dir $(LOG_FILE))
+	$(QEMU) -cdrom $(ISO) $(QEMU_BASE_FLAGS) $(QEMU_SSD_FLAGS) 2>&1 | tee $(LOG_FILE)
 
 # ========================
 # Bochs debugger

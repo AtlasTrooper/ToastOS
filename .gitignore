@@ -11,6 +11,7 @@ a.out
 
 build/
 test_binaries/
+deprecated/
 
 bochsout.txt
 bochsrc.txt
